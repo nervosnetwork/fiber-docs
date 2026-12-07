@@ -93,3 +93,9 @@ resources:
   features and API.
 - [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
 - [Fumadocs](https://fumadocs.vercel.app) - learn about Fumadocs
+
+## Testnet token tutorials
+
+The token examples use cWBTC from https://faucet-cwbtc.ckb.dev/. It is a UDT for experiments on Testnet. Stablecoin experiments are currently recommended on Testnet only.
+
+Run `python3 scripts/package-cwbtc-starter.py` after editing the cWBTC starter or its shared asset, session, or Testnet runtime helpers. This synchronizes the standalone files, the interactive source panel, and `public/downloads/fiber-cwbtc-payment.zip`.

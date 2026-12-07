@@ -1,7 +1,7 @@
 ---
 title: Troubleshooting
 description: Common errors and solutions when running a Fiber node
-date: 2026-11-17
+date: 2026-12-07
 ---
 
 import { Callout } from 'fumadocs-ui/components/callout';
@@ -118,7 +118,7 @@ See [Multi-Hop Payments](/docs/concept/routing/multi-hop) for a full explanation
 
 **Possible causes**:
 - You are not connected to the target peer.
-- Insufficient CKB for funding and transaction fees. A standard V2 CKB contribution includes its 100 CKB reserve; a UDT channel requires separate CKB reserve (181 CKB per side for a 32-byte-args token such as RUSD).
+- Insufficient CKB for funding and transaction fees. A standard V2 CKB contribution includes its 100 CKB reserve; a UDT channel requires separate CKB reserve (185 CKB per side for the 36-byte-args Testnet cWBTC token).
 - The peers use incompatible channel versions: 0.10.x cannot open a new channel with a pre-0.10 peer.
 - The peer has rejected the channel opening request.
 

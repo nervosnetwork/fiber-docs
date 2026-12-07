@@ -1,7 +1,7 @@
 ---
 title: Network Resources
 description: All Fiber network resources in one place — public nodes, faucets, explorers, and more
-date: 2026-11-17
+date: 2026-12-07
 ---
 
 import { Callout } from 'fumadocs-ui/components/callout';
@@ -25,8 +25,8 @@ This page collects the public nodes, faucets, explorers, and tools used by the v
 
 | Name | Pubkey | Native TCP address | Browser WSS address | Minimum funding |
 |------|--------|--------------------|---------------------|-----------------|
-| fiber-testnet-public-bottle | `02b6d4e3ab86a2ca2fad6fae0ecb2e1e559e0b911939872a90abdda6d20302be71` | `/dns4/bottle.fiber.channel/tcp/8119/p2p/QmXen3eUHhywmutEzydCsW4hXBoeVmdET2FJvMX69XJ1Eo` | `/dns4/bottle.fiber.channel/tcp/443/wss/p2p/QmXen3eUHhywmutEzydCsW4hXBoeVmdET2FJvMX69XJ1Eo` | 500 CKB or 20 RUSD |
-| fiber-testnet-public-bracer | `0291a6576bd5a94bd74b27080a48340875338fff9f6d6361fe6b8db8d0d1912fcc` | `/dns4/bracer.fiber.channel/tcp/8119/p2p/QmbKyzq9qUmymW2Gi8Zq7kKVpPiNA1XUJ6uMvsUC4F3p89` | `/dns4/bracer.fiber.channel/tcp/443/wss/p2p/QmbKyzq9qUmymW2Gi8Zq7kKVpPiNA1XUJ6uMvsUC4F3p89` | 500 CKB or 20 RUSD |
+| fiber-testnet-public-bottle | `02b6d4e3ab86a2ca2fad6fae0ecb2e1e559e0b911939872a90abdda6d20302be71` | `/dns4/bottle.fiber.channel/tcp/8119/p2p/QmXen3eUHhywmutEzydCsW4hXBoeVmdET2FJvMX69XJ1Eo` | `/dns4/bottle.fiber.channel/tcp/443/wss/p2p/QmXen3eUHhywmutEzydCsW4hXBoeVmdET2FJvMX69XJ1Eo` | 500 CKB or 10 cWBTC |
+| fiber-testnet-public-bracer | `0291a6576bd5a94bd74b27080a48340875338fff9f6d6361fe6b8db8d0d1912fcc` | `/dns4/bracer.fiber.channel/tcp/8119/p2p/QmbKyzq9qUmymW2Gi8Zq7kKVpPiNA1XUJ6uMvsUC4F3p89` | `/dns4/bracer.fiber.channel/tcp/443/wss/p2p/QmbKyzq9qUmymW2Gi8Zq7kKVpPiNA1XUJ6uMvsUC4F3p89` | 500 CKB or 10 cWBTC |
 
 <Callout type="info">
   Since v0.8.0, Fiber RPCs identify peers by **pubkey** (hex-encoded secp256k1). A synced node can resolve a pubkey from gossip, but quick-start commands pass both the pubkey and explicit address so the first connection does not depend on graph synchronization. Native nodes use TCP; browser/WASM nodes use WSS.
@@ -39,8 +39,9 @@ For new channels, verify that the selected public peer supports 0.10.x V2 channe
 | Resource | URL | Notes |
 |----------|-----|-------|
 | CKB Testnet Faucet | [https://faucet.nervos.org](https://faucet.nervos.org) | Get testnet CKB |
-| cWBTC Faucet | [https://faucet-cwbtc.ckb.dev](https://faucet-cwbtc.ckb.dev) | Get testnet cWBTC for CCH testing |
-| RUSD (Stablecoin) | [https://testnet0815.stablepp.xyz/faucet](https://testnet0815.stablepp.xyz/faucet) | Claim through a wallet, then transfer Testnet RUSD to the node address |
+| cWBTC Faucet | [https://faucet-cwbtc.ckb.dev](https://faucet-cwbtc.ckb.dev) | Receive UDTs for Testnet experiments at a public Testnet address; 100 cWBTC per request |
+
+cWBTC is a UDT for experiments on Testnet and uses 8 decimals. See [Transfer cWBTC](/docs/quick-start/transfer-cwbtc) for its whitelist and code dependency. Stablecoin experiments are currently recommended on Testnet only.
 
 ## Block Explorers
 

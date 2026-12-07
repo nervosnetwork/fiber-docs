@@ -1,7 +1,7 @@
 ---
-title: "Transfer Stablecoins"
-description: Learn how to transfer stablecoins between nodes
-date: 2026-11-16
+title: "Transfer cWBTC"
+description: Open a Testnet cWBTC channel and transfer tokens between two Fiber nodes
+date: 2026-12-07
 dependencies:
   - name: Fiber Node
     minVersion: "0.10.1"
@@ -13,11 +13,15 @@ import { Tabs, Tab } from 'fumadocs-ui/components/tabs';
 
 ## TL;DR
 
-Set up two nodes, open a UDT (stablecoin) channel, and send RUSD directly between them. Builds on the [Basic Transfer](/docs/quick-start/basic-transfer) example.
+Set up two nodes, open a UDT (test token) channel, and send cWBTC directly between them. Builds on the [Basic Transfer](/docs/quick-start/basic-transfer) example.
 
 ## Overview
 
-This guide demonstrates a direct [UDT](https://docs.nervos.org/docs/tech-explanation/glossary#user-defined-token) transfer using Testnet RUSD. For routing through relay nodes, continue with [Multi-hop Transfers](/docs/quick-start/multi-hop-transfer) after completing this guide.
+This guide demonstrates a direct [UDT](https://docs.nervos.org/docs/tech-explanation/glossary#user-defined-token) transfer using Testnet cWBTC. For routing through relay nodes, continue with [Multi-hop Transfers](/docs/quick-start/multi-hop-transfer) after completing this guide.
+
+<Callout type="info" title="Testnet UDT experiments">
+cWBTC is a UDT for experiments on Testnet. It demonstrates the token-channel flow. Stablecoin experiments are currently recommended on Testnet only.
+</Callout>
 
 ## Prerequisites
 
@@ -76,21 +80,42 @@ chmod 600 ./ckb/key
 
 Get Testnet funds:
 - CKB: [https://faucet.nervos.org](https://faucet.nervos.org/)
-- RUSD: [https://testnet0815.stablepp.xyz/faucet](https://testnet0815.stablepp.xyz/faucet) (claim through a wallet such as [JoyID Testnet](https://testnet.joyid.dev/), then transfer it to the node address shown by `ckb-cli util key-info --privkey-path ./ckb/key`)
+- cWBTC: [https://faucet-cwbtc.ckb.dev/](https://faucet-cwbtc.ckb.dev/) — enter the public CKB Testnet address shown by `ckb-cli util key-info --privkey-path ./ckb/key`. The faucet sends 100 cWBTC directly to that address; no wallet connection is required.
 
 ### 3. Configure Ports
 
 - Node 1: RPC `8227`, P2P `8228`
 - Node 2: RPC `8237`, P2P `8238`
 
-Keep Node 1's release config unchanged. Change only Node 2's listening ports:
+Keep Node 1's listening ports from the release config. Change Node 2's listening ports:
 
 ```sh
 sed -i.bak 's|/ip4/0.0.0.0/tcp/8228|/ip4/127.0.0.1/tcp/8238|' node2/config.yml
 sed -i.bak 's|127.0.0.1:8227|127.0.0.1:8237|' node2/config.yml
 ```
 
-The v0.10.1 Testnet config already contains the current RUSD type script and cell dependency. Its local `auto_accept_amount` is 10 RUSD; this guide funds 20 RUSD to match the minimum accepted by the official Testnet public nodes.
+Replace `ckb.udt_whitelist` in **both** release configs with the cWBTC entry below. The release configuration does not enable this token by default. Keep the other Testnet contract settings from the matching release.
+
+```yaml
+ckb:
+  rpc_url: "https://testnet.ckbapp.dev/"
+  udt_whitelist:
+    - name: cWBTC
+      script:
+        code_hash: "0x25c29dc317811a6f6f3985a7a9ebc4838bd388d19d0feeecf0bcd60f6c0975bb"
+        hash_type: type
+        args: "^0x9a1086531ed6dc69e0bd44cef5278e03faf3015b31aff60b08fb87663ce8507100000000$"
+      cell_deps:
+        - cell_dep:
+            out_point:
+              tx_hash: "0xbf6fb538763efec2a70a6a3dcb7242787087e1030c4e7d86585bc63a9d337f5f"
+              index: "0x0"
+            dep_type: code
+      auto_accept_amount: 1000000000
+```
+
+The token has 8 decimals, so `1000000000` means 10 cWBTC. This guide funds 20 cWBTC; Bottle and Bracer advertised a 10 cWBTC auto-accept minimum when checked on 2026-12-07. The [faucet developer guide](https://faucet-cwbtc.ckb.dev/guide.html) and its [token metadata](https://faucet-cwbtc.ckb.dev/api/info) provide the Testnet script and dependency.
+
 
 ### 4. Start Both Nodes
 
@@ -103,7 +128,7 @@ cd node2 && FIBER_SECRET_KEY_PASSWORD='password2' RUST_LOG=info ./fnn -c config.
 
 ```
 
-## Creating Stablecoin Payment Channels
+## Creating cWBTC Payment Channels
 
 ### 1. Connect Node 1 and Node 2
 
@@ -139,9 +164,9 @@ await sdk.connectPeer({
 
 Get Node 2's pubkey: `cd node2 && ./fnn-cli --url http://127.0.0.1:8237 info`. `save: false` avoids persisting a local address that includes no routable `/p2p/...` suffix.
 
-### 2. Open a Stablecoin Channel (Node 1 → Node 2)
+### 2. Open a cWBTC Channel (Node 1 → Node 2)
 
-The `funding_udt_type_script` identifies the RUSD token:
+The `funding_udt_type_script` identifies the cWBTC token:
 
 <Tabs items={['CLI', 'RPC', 'CCC']}>
   <Tab value="CLI">
@@ -150,7 +175,7 @@ cd node1 && ./fnn-cli channel open_channel \
   --pubkey <node2_pubkey> \
   --funding-amount 2000000000 \
   --public true \
-  --funding-udt-type-script '{"code_hash":"0x1142755a044bf2ee358cba9f2da187ce928c91cd4dc8692ded0337efa677d21a","hash_type":"type","args":"0x878fcc6f1f08d48e87bb1c3b3d5083f23f8a39c5d5c764f253b55b998526439b"}'
+  --funding-udt-type-script '{"code_hash":"0x25c29dc317811a6f6f3985a7a9ebc4838bd388d19d0feeecf0bcd60f6c0975bb","hash_type":"type","args":"0x9a1086531ed6dc69e0bd44cef5278e03faf3015b31aff60b08fb87663ce8507100000000"}'
 ```
   </Tab>
   <Tab value="RPC">
@@ -164,9 +189,9 @@ curl --location 'http://127.0.0.1:8227' \
       "funding_amount": "0x77359400",
       "public": true,
       "funding_udt_type_script": {
-        "code_hash": "0x1142755a044bf2ee358cba9f2da187ce928c91cd4dc8692ded0337efa677d21a",
+        "code_hash": "0x25c29dc317811a6f6f3985a7a9ebc4838bd388d19d0feeecf0bcd60f6c0975bb",
         "hash_type": "type",
-        "args": "0x878fcc6f1f08d48e87bb1c3b3d5083f23f8a39c5d5c764f253b55b998526439b"
+        "args": "0x9a1086531ed6dc69e0bd44cef5278e03faf3015b31aff60b08fb87663ce8507100000000"
       }
     }]
   }'
@@ -174,15 +199,15 @@ curl --location 'http://127.0.0.1:8227' \
   </Tab>
   <Tab value="CCC">
 ```typescript
-// fundingAmount: 0x77359400 = 2,000,000,000 base units = 20 RUSD
+// fundingAmount: 0x77359400 = 2,000,000,000 base units = 20 cWBTC
 const tempChannelId = await sdk.openChannel({
   pubkey: "<node2_pubkey>",
   fundingAmount: "0x77359400",
   public: true,
   fundingUdtTypeScript: {
-    codeHash: "0x1142755a044bf2ee358cba9f2da187ce928c91cd4dc8692ded0337efa677d21a",
+    codeHash: "0x25c29dc317811a6f6f3985a7a9ebc4838bd388d19d0feeecf0bcd60f6c0975bb",
     hashType: "type",
-    args: "0x878fcc6f1f08d48e87bb1c3b3d5083f23f8a39c5d5c764f253b55b998526439b",
+    args: "0x9a1086531ed6dc69e0bd44cef5278e03faf3015b31aff60b08fb87663ce8507100000000",
   },
 });
 console.log("Temporary channel ID:", tempChannelId);
@@ -191,11 +216,11 @@ console.log("Temporary channel ID:", tempChannelId);
 </Tabs>
 
 <Callout type="warning" title="CKB Requirement">
-For this RUSD type script, a V2 UDT channel reserves 181 CKB from each participant for commitment-cell capacity and the shutdown fee. Longer custom shutdown scripts can require more. Fund both node accounts with CKB plus transaction fees, and fund Node 1 with at least 20 RUSD. UDT funding amounts do not include this separate CKB reserve.
+For this cWBTC type script, a V2 UDT channel reserves 185 CKB from each participant for commitment-cell capacity and the shutdown fee. Longer custom shutdown scripts can require more. Fund both node accounts with CKB plus transaction fees, and fund Node 1 with at least 20 cWBTC. For this walkthrough, at least 500 Testnet CKB per node is a practical starting balance for reserves, token change cells, and fees. UDT funding amounts do not include this separate CKB reserve.
 </Callout>
 
 <Callout type="info" title="Why funding-amount 10 also runs">
-Fiber passes UDT amounts through as raw unsigned integers and does not apply the token's display decimals. Therefore, `--funding-amount 10` is valid, but for this 8-decimal Testnet RUSD deployment it funds 10 base units (`0.00000010 RUSD`), not 10 RUSD.
+Fiber passes UDT amounts through as raw unsigned integers and does not apply the token's display decimals. Therefore, `--funding-amount 10` is valid, but for this 8-decimal Testnet cWBTC deployment it funds 10 base units (`0.00000010 cWBTC`), not 10 cWBTC.
 </Callout>
 
 ### 3. Monitor Channel Status
@@ -227,7 +252,7 @@ for (const ch of channels) {
 
 ## Generating Invoices and Making Payments
 
-### 1. Generate a Stablecoin Invoice on Node 2
+### 1. Generate a cWBTC Invoice on Node 2
 
 <Tabs items={['CLI', 'RPC', 'CCC']}>
   <Tab value="CLI">
@@ -235,9 +260,9 @@ for (const ch of channels) {
 cd node2 && ./fnn-cli --url http://127.0.0.1:8237 invoice new_invoice \
   --amount 100000000 \
   --currency Fibt \
-  --description "test stablecoin invoice" \
+  --description "test cWBTC invoice" \
   --expiry 3600 \
-  --udt-type-script '{"code_hash":"0x1142755a044bf2ee358cba9f2da187ce928c91cd4dc8692ded0337efa677d21a","hash_type":"type","args":"0x878fcc6f1f08d48e87bb1c3b3d5083f23f8a39c5d5c764f253b55b998526439b"}'
+  --udt-type-script '{"code_hash":"0x25c29dc317811a6f6f3985a7a9ebc4838bd388d19d0feeecf0bcd60f6c0975bb","hash_type":"type","args":"0x9a1086531ed6dc69e0bd44cef5278e03faf3015b31aff60b08fb87663ce8507100000000"}'
 ```
   </Tab>
   <Tab value="RPC">
@@ -249,12 +274,12 @@ curl --location 'http://127.0.0.1:8237' \
     "params": [{
       "amount": "0x5f5e100",
       "currency": "Fibt",
-      "description": "test stablecoin invoice",
+      "description": "test cWBTC invoice",
       "expiry": "0xe10",
       "udt_type_script": {
-        "code_hash": "0x1142755a044bf2ee358cba9f2da187ce928c91cd4dc8692ded0337efa677d21a",
+        "code_hash": "0x25c29dc317811a6f6f3985a7a9ebc4838bd388d19d0feeecf0bcd60f6c0975bb",
         "hash_type": "type",
-        "args": "0x878fcc6f1f08d48e87bb1c3b3d5083f23f8a39c5d5c764f253b55b998526439b"
+        "args": "0x9a1086531ed6dc69e0bd44cef5278e03faf3015b31aff60b08fb87663ce8507100000000"
       }
     }]
   }'
@@ -271,13 +296,13 @@ const paymentPreimage = "0x" + Array.from(
 const { invoiceAddress } = await node2.newInvoice({
   amount: "0x5f5e100",
   currency: "Fibt",
-  description: "test stablecoin invoice",
+  description: "test cWBTC invoice",
   expiry: "0xe10",
   paymentPreimage,
   udtTypeScript: {
-    codeHash: "0x1142755a044bf2ee358cba9f2da187ce928c91cd4dc8692ded0337efa677d21a",
+    codeHash: "0x25c29dc317811a6f6f3985a7a9ebc4838bd388d19d0feeecf0bcd60f6c0975bb",
     hashType: "type",
-    args: "0x878fcc6f1f08d48e87bb1c3b3d5083f23f8a39c5d5c764f253b55b998526439b",
+    args: "0x9a1086531ed6dc69e0bd44cef5278e03faf3015b31aff60b08fb87663ce8507100000000",
   },
 });
 console.log("Invoice:", invoiceAddress);
@@ -289,7 +314,7 @@ console.log("Invoice:", invoiceAddress);
 The `payment_preimage` is auto-generated by both CLI and RPC. You can optionally provide your own with `"payment_preimage": "<your_preimage>"` in the RPC params if needed.
 </Callout>
 
-### 2. Send the Stablecoin Payment from Node 1
+### 2. Send the cWBTC Payment from Node 1
 
 <Tabs items={['CLI', 'RPC', 'CCC']}>
   <Tab value="CLI">
@@ -331,7 +356,7 @@ console.log("Final status:", final.status);
   </Tab>
 </Tabs>
 
-After a successful 1 RUSD payment, Node 1's local RUSD balance decreases by `100000000` base units and Node 2's local RUSD balance increases by the same amount.
+After a successful 1 cWBTC payment, Node 1's local cWBTC balance decreases by `100000000` base units and Node 2's local cWBTC balance increases by the same amount.
 
 <Callout type="warning" title="Payments are asynchronous">
 `send_payment` can initially return `Created` or `Inflight`. Poll `get_payment` with the returned `payment_hash` until the status is `Success` or `Failed` before treating the transfer as complete.
@@ -427,10 +452,10 @@ Get `args` from `fnn-cli info` under `default_funding_lock_script.args`. The `fe
 
 ## Important Notes
 
-- **RUSD amounts**: This Testnet RUSD has 8 display decimals. CLI uses decimal base units and RPC/SDK examples use hex quantities: `100000000` = `"0x5f5e100"` = 1 RUSD, while `2000000000` = `"0x77359400"` = 20 RUSD.
-- **CKB and shannons**: CKB independently uses 8 decimal places (`1 CKB = 100000000 shannons`). The numeric multipliers happen to match, but RUSD base units are not shannons.
-- **Invoice currency**: Use `"Fibt"` for testnet, not `"RUSD"`
-- **auto_accept_amount**: This field is also expressed in raw UDT base units. The official Testnet public-node value is `2000000000` (`"0x77359400"` over RPC), which represents 20 RUSD. Setting it to decimal `20` would mean only 20 base units (`0.00000020 RUSD`). Channels below the configured raw value require manual acceptance.
+- **cWBTC amounts**: This Testnet cWBTC has 8 display decimals. CLI uses decimal base units and RPC/SDK examples use hex quantities: `100000000` = `"0x5f5e100"` = 1 cWBTC, while `2000000000` = `"0x77359400"` = 20 cWBTC.
+- **CKB and shannons**: CKB independently uses 8 decimal places (`1 CKB = 100000000 shannons`). The numeric multipliers happen to match, but cWBTC base units are not shannons.
+- **Invoice currency**: Use `"Fibt"` for testnet, rather than the token symbol
+- **auto_accept_amount**: This field is also expressed in raw UDT base units. The official Testnet public-node value is `1000000000` (`"0x3b9aca00"` over RPC), which represents 10 cWBTC. Setting it to decimal `20` would mean only 20 base units (`0.00000020 cWBTC`). Channels below the configured raw value require manual acceptance.
 - **Channel state format**: The `list_channels` response returns state as a nested object: `state.state_name` (e.g. `"ChannelReady"`) and `state.state_flags` (e.g. `["PublicChannel"]`)
 
 ## Next Steps

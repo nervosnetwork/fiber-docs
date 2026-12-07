@@ -6,6 +6,8 @@ Source: https://www.fiber.world/docs
 
 Fiber Network is a peer-to-peer payment and swap network built on Nervos CKB. Similar to the Lightning Network, it uses payment channels to move repeated transfers off-chain and reduce the need to submit every payment to Layer 1. Unlike single-asset payment networks, Fiber is designed to support multi-asset payments, stablecoin transfers, asset swaps, and Bitcoin-aligned financial applications.
 
+> Stablecoin testing: Stablecoin experiments are currently recommended on Testnet only. The token tutorials use cWBTC, a UDT for experiments on Testnet.
+
 Fiber Network addresses the limitations of using Layer 1 transactions for small, frequent, or time-sensitive payments. While blockchains provide strong settlement guarantees, submitting every payment or balance update on-chain can introduce latency, cost, and scalability constraints.
 
 By using CKB as the settlement and enforcement layer, Fiber allows participants to lock assets when opening a channel, exchange signed state updates directly during the channel’s lifetime, and return to Layer 1 only when closing or disputing the channel. This makes Fiber suitable for applications that require low-cost payments, fast settlement experiences, and flexible asset movement.
@@ -152,7 +154,7 @@ Running a node gives you a local view of the Fiber network and the ability to:
 
 - Maintain payment channels — open, update, and close channels with other nodes.
 - Send and receive payments — both direct peer payments and multi-hop routed payments.
-- Swap assets — move value across CKB-native assets (CKB and whitelisted UDTs such as RUSD) and across networks (e.g., between Lightning and Fiber via cross-chain constructs).
+- Swap assets — move value across CKB-native assets (CKB and whitelisted UDTs such as cWBTC) and across networks (e.g., between Lightning and Fiber via cross-chain constructs).
 - Route payments — forward payments for others and collect routing fees if you run a well-connected public node.
 - Gossip with the network — discover peers, channels, and fee policies through the P2P protocol.
 
@@ -259,10 +261,10 @@ Fiber supports both Mainnet and Testnet deployments. The network is selected in 
 
 | Network | Purpose | CKB RPC Default | Notes |
 |---------|---------|-----------------|-------|
-| Testnet | Development and experimentation | https://testnet.ckbapp.dev/ | Free testnet CKB and RUSD available from faucets |
+| Testnet | Development and experimentation | https://testnet.ckbapp.dev/ | Free testnet CKB and cWBTC available from faucets |
 | Mainnet | Production value transfer | Your own trusted CKB node or a trusted RPC provider | Public nodes exist, but always verify liquidity and policies |
 
-Testnet is the recommended place to start. Once you are comfortable with channel management, payment flows, and backup procedures, move the same setup to Mainnet.
+Testnet is the recommended place to start. Stablecoin experiments are currently recommended on Testnet only. The cWBTC used in these tutorials is a UDT for experiments on Testnet. Mainnet use requires a separate review of asset configuration, peer policies, and operational readiness.
 
 ## Before You Start
 
@@ -894,22 +896,24 @@ Get the complete closescript from fnn-cli info under defaultfundinglockscript. A
 
 ## Next Steps
 
-- Transfer Stablecoins — open a RUSD channel and make a direct stablecoin payment
+- Transfer cWBTC — open a cWBTC channel and make a direct Testnet token payment
 - Network Resources — public nodes, faucets, explorers, and more
 
 ---
 
-## Transfer Stablecoins
+## Transfer cWBTC
 
-Source: https://www.fiber.world/docs/quick-start/transfer-stablecoin
+Source: https://www.fiber.world/docs/quick-start/transfer-cwbtc
 
 ## TL;DR
 
-Set up two nodes, open a UDT (stablecoin) channel, and send RUSD directly between them. Builds on the Basic Transfer example.
+Set up two nodes, open a UDT (test token) channel, and send cWBTC directly between them. Builds on the Basic Transfer example.
 
 ## Overview
 
-This guide demonstrates a direct UDT transfer using Testnet RUSD. For routing through relay nodes, continue with Multi-hop Transfers after completing this guide.
+This guide demonstrates a direct UDT transfer using Testnet cWBTC. For routing through relay nodes, continue with Multi-hop Transfers after completing this guide.
+
+cWBTC is a UDT for experiments on Testnet. It demonstrates the token-channel flow. Stablecoin experiments are currently recommended on Testnet only.
 
 ## Prerequisites
 
@@ -943,24 +947,28 @@ ckb/key must contain only the 64-character hex private key, no 0x prefix.
 
 Get Testnet funds:
 - CKB: https://faucet.nervos.org
-- RUSD: https://testnet0815.stablepp.xyz/faucet (claim through a wallet such as JoyID Testnet, then transfer it to the node address shown by ckb-cli util key-info --privkey-path ./ckb/key)
+- cWBTC: https://faucet-cwbtc.ckb.dev/ — enter the public CKB Testnet address shown by ckb-cli util key-info --privkey-path ./ckb/key. The faucet sends 100 cWBTC directly to that address; no wallet connection is required.
 
 ### 3. Configure Ports
 
 - Node 1: RPC 8227, P2P 8228
 - Node 2: RPC 8237, P2P 8238
 
-Keep Node 1's release config unchanged. Change only Node 2's listening ports:
+Keep Node 1's listening ports from the release config. Change Node 2's listening ports:
 
 [sh code block]
 
-The v0.10.1 Testnet config already contains the current RUSD type script and cell dependency. Its local autoacceptamount is 10 RUSD; this guide funds 20 RUSD to match the minimum accepted by the official Testnet public nodes.
+Replace ckb.udt_whitelist in both release configs with the cWBTC entry below. The release configuration does not enable this token by default. Keep the other Testnet contract settings from the matching release.
+
+[yaml code block]
+
+The token has 8 decimals, so 1000000000 means 10 cWBTC. This guide funds 20 cWBTC; Bottle and Bracer advertised a 10 cWBTC auto-accept minimum when checked on 2026-12-07. The faucet developer guide and its token metadata provide the Testnet script and dependency.
 
 ### 4. Start Both Nodes
 
 [sh code block]
 
-## Creating Stablecoin Payment Channels
+## Creating cWBTC Payment Channels
 
 ### 1. Connect Node 1 and Node 2
 
@@ -976,9 +984,9 @@ The v0.10.1 Testnet config already contains the current RUSD type script and cel
 
 Get Node 2's pubkey: cd node2 && ./fnn-cli --url http://127.0.0.1:8237 info. save: false avoids persisting a local address that includes no routable /p2p/... suffix.
 
-### 2. Open a Stablecoin Channel (Node 1 → Node 2)
+### 2. Open a cWBTC Channel (Node 1 → Node 2)
 
-The fundingudttypescript identifies the RUSD token:
+The fundingudttypescript identifies the cWBTC token:
 
   
 [sh code block]
@@ -990,9 +998,9 @@ The fundingudttypescript identifies the RUSD token:
 [typescript code block]
   
 
-For this RUSD type script, a V2 UDT channel reserves 181 CKB from each participant for commitment-cell capacity and the shutdown fee. Longer custom shutdown scripts can require more. Fund both node accounts with CKB plus transaction fees, and fund Node 1 with at least 20 RUSD. UDT funding amounts do not include this separate CKB reserve.
+For this cWBTC type script, a V2 UDT channel reserves 185 CKB from each participant for commitment-cell capacity and the shutdown fee. Longer custom shutdown scripts can require more. Fund both node accounts with CKB plus transaction fees, and fund Node 1 with at least 20 cWBTC. For this walkthrough, at least 500 Testnet CKB per node is a practical starting balance for reserves, token change cells, and fees. UDT funding amounts do not include this separate CKB reserve.
 
-Fiber passes UDT amounts through as raw unsigned integers and does not apply the token's display decimals. Therefore, --funding-amount 10 is valid, but for this 8-decimal Testnet RUSD deployment it funds 10 base units (0.00000010 RUSD), not 10 RUSD.
+Fiber passes UDT amounts through as raw unsigned integers and does not apply the token's display decimals. Therefore, --funding-amount 10 is valid, but for this 8-decimal Testnet cWBTC deployment it funds 10 base units (0.00000010 cWBTC), not 10 cWBTC.
 
 ### 3. Monitor Channel Status
 
@@ -1010,7 +1018,7 @@ Wait until state.statename becomes "ChannelReady":
 
 ## Generating Invoices and Making Payments
 
-### 1. Generate a Stablecoin Invoice on Node 2
+### 1. Generate a cWBTC Invoice on Node 2
 
   
 [sh code block]
@@ -1024,7 +1032,7 @@ Wait until state.statename becomes "ChannelReady":
 
 The paymentpreimage is auto-generated by both CLI and RPC. You can optionally provide your own with "paymentpreimage": "" in the RPC params if needed.
 
-### 2. Send the Stablecoin Payment from Node 1
+### 2. Send the cWBTC Payment from Node 1
 
   
 [sh code block]
@@ -1036,7 +1044,7 @@ The paymentpreimage is auto-generated by both CLI and RPC. You can optionally pr
 [typescript code block]
   
 
-After a successful 1 RUSD payment, Node 1's local RUSD balance decreases by 100000000 base units and Node 2's local RUSD balance increases by the same amount.
+After a successful 1 cWBTC payment, Node 1's local cWBTC balance decreases by 100000000 base units and Node 2's local cWBTC balance increases by the same amount.
 
 sendpayment can initially return Created or Inflight. Poll getpayment with the returned paymenthash until the status is Success or Failed before treating the transfer as complete.
 
@@ -1068,10 +1076,10 @@ Get args from fnn-cli info under defaultfundinglockscript.args. The feerate (sha
 
 ## Important Notes
 
-- RUSD amounts: This Testnet RUSD has 8 display decimals. CLI uses decimal base units and RPC/SDK examples use hex quantities: 100000000 = "0x5f5e100" = 1 RUSD, while 2000000000 = "0x77359400" = 20 RUSD.
-- CKB and shannons: CKB independently uses 8 decimal places (1 CKB = 100000000 shannons). The numeric multipliers happen to match, but RUSD base units are not shannons.
-- Invoice currency: Use "Fibt" for testnet, not "RUSD"
-- **autoacceptamount: This field is also expressed in raw UDT base units. The official Testnet public-node value is 2000000000 ("0x77359400" over RPC), which represents 20 RUSD. Setting it to decimal 20 would mean only 20 base units (0.00000020 RUSD). Channels below the configured raw value require manual acceptance.
+- cWBTC amounts: This Testnet cWBTC has 8 display decimals. CLI uses decimal base units and RPC/SDK examples use hex quantities: 100000000 = "0x5f5e100" = 1 cWBTC, while 2000000000 = "0x77359400" = 20 cWBTC.
+- CKB and shannons: CKB independently uses 8 decimal places (1 CKB = 100000000 shannons). The numeric multipliers happen to match, but cWBTC base units are not shannons.
+- Invoice currency: Use "Fibt" for testnet, rather than the token symbol
+- **autoacceptamount: This field is also expressed in raw UDT base units. The official Testnet public-node value is 1000000000 ("0x3b9aca00" over RPC), which represents 10 cWBTC. Setting it to decimal 20 would mean only 20 base units (0.00000020 cWBTC). Channels below the configured raw value require manual acceptance.
 - Channel state format**: The listchannels response returns state as a nested object: state.statename (e.g. "ChannelReady") and state.state_flags (e.g. ["PublicChannel"])
 
 ## Next Steps
@@ -1429,8 +1437,8 @@ This page collects the public nodes, faucets, explorers, and tools used by the v
 
 | Name | Pubkey | Native TCP address | Browser WSS address | Minimum funding |
 |------|--------|--------------------|---------------------|-----------------|
-| fiber-testnet-public-bottle | 02b6d4e3ab86a2ca2fad6fae0ecb2e1e559e0b911939872a90abdda6d20302be71 | /dns4/bottle.fiber.channel/tcp/8119/p2p/QmXen3eUHhywmutEzydCsW4hXBoeVmdET2FJvMX69XJ1Eo | /dns4/bottle.fiber.channel/tcp/443/wss/p2p/QmXen3eUHhywmutEzydCsW4hXBoeVmdET2FJvMX69XJ1Eo | 500 CKB or 20 RUSD |
-| fiber-testnet-public-bracer | 0291a6576bd5a94bd74b27080a48340875338fff9f6d6361fe6b8db8d0d1912fcc | /dns4/bracer.fiber.channel/tcp/8119/p2p/QmbKyzq9qUmymW2Gi8Zq7kKVpPiNA1XUJ6uMvsUC4F3p89 | /dns4/bracer.fiber.channel/tcp/443/wss/p2p/QmbKyzq9qUmymW2Gi8Zq7kKVpPiNA1XUJ6uMvsUC4F3p89 | 500 CKB or 20 RUSD |
+| fiber-testnet-public-bottle | 02b6d4e3ab86a2ca2fad6fae0ecb2e1e559e0b911939872a90abdda6d20302be71 | /dns4/bottle.fiber.channel/tcp/8119/p2p/QmXen3eUHhywmutEzydCsW4hXBoeVmdET2FJvMX69XJ1Eo | /dns4/bottle.fiber.channel/tcp/443/wss/p2p/QmXen3eUHhywmutEzydCsW4hXBoeVmdET2FJvMX69XJ1Eo | 500 CKB or 10 cWBTC |
+| fiber-testnet-public-bracer | 0291a6576bd5a94bd74b27080a48340875338fff9f6d6361fe6b8db8d0d1912fcc | /dns4/bracer.fiber.channel/tcp/8119/p2p/QmbKyzq9qUmymW2Gi8Zq7kKVpPiNA1XUJ6uMvsUC4F3p89 | /dns4/bracer.fiber.channel/tcp/443/wss/p2p/QmbKyzq9qUmymW2Gi8Zq7kKVpPiNA1XUJ6uMvsUC4F3p89 | 500 CKB or 10 cWBTC |
 
   Since v0.8.0, Fiber RPCs identify peers by pubkey (hex-encoded secp256k1). A synced node can resolve a pubkey from gossip, but quick-start commands pass both the pubkey and explicit address so the first connection does not depend on graph synchronization. Native nodes use TCP; browser/WASM nodes use WSS.
 
@@ -1441,8 +1449,9 @@ For new channels, verify that the selected public peer supports 0.10.x V2 channe
 | Resource | URL | Notes |
 |----------|-----|-------|
 | CKB Testnet Faucet | https://faucet.nervos.org | Get testnet CKB |
-| cWBTC Faucet | https://faucet-cwbtc.ckb.dev | Get testnet cWBTC for CCH testing |
-| RUSD (Stablecoin) | https://testnet0815.stablepp.xyz/faucet | Claim through a wallet, then transfer Testnet RUSD to the node address |
+| cWBTC Faucet | https://faucet-cwbtc.ckb.dev | Receive UDTs for Testnet experiments at a public Testnet address; 100 cWBTC per request |
+
+cWBTC is a UDT for experiments on Testnet and uses 8 decimals. See Transfer cWBTC for its whitelist and code dependency. Stablecoin experiments are currently recommended on Testnet only.
 
 ## Block Explorers
 
@@ -2467,13 +2476,15 @@ multiple invoices.
 
 ## Assets and amount safety
 
-Version 0.1.2 includes these registry entries:
+Asset availability for the current Testnet examples:
 
 | Asset | Status in the package |
 | --- | --- |
 | CKB | Built in, 8 decimal places |
-| RUSD | Built-in testnet type script; verify it for the network you deploy |
+| cWBTC | Not built in; the v0.1.2 custom-asset limitation below applies |
 | SEAL | Declared but marked unsupported because its type script is unset |
+
+This site uses cWBTC for Testnet token tutorials. cWBTC is a UDT for experiments on Testnet. Stablecoin experiments are currently recommended on Testnet only.
 
 For CKB, ckbToShannonHex(1) returns 0x5f5e100, or 100,000,000 shannons.
 For UDTs, calculate the integer using the token's verified decimal count and
@@ -3955,6 +3966,8 @@ If listeningaddr is public, biscuitpublickey is required. Without auth, the RPC 
 | fundingtxshellbuilder | string | — | External command used to build funding transactions |
 
 ### UDT Configuration
+
+The following cWBTC entry is for CKB Testnet. cWBTC is a UDT for experiments on Testnet. Stablecoin experiments are currently recommended on Testnet only.
 
 [yaml code block]
 
@@ -8359,7 +8372,7 @@ Symptom: open_channel fails immediately.
 
 Possible causes:
 - You are not connected to the target peer.
-- Insufficient CKB for funding and transaction fees. A standard V2 CKB contribution includes its 100 CKB reserve; a UDT channel requires separate CKB reserve (181 CKB per side for a 32-byte-args token such as RUSD).
+- Insufficient CKB for funding and transaction fees. A standard V2 CKB contribution includes its 100 CKB reserve; a UDT channel requires separate CKB reserve (185 CKB per side for the 36-byte-args Testnet cWBTC token).
 - The peers use incompatible channel versions: 0.10.x cannot open a new channel with a pre-0.10 peer.
 - The peer has rejected the channel opening request.
 
@@ -8762,17 +8775,19 @@ Example: Fund 500 CKB → 500 − 100 = 400 CKB available for off-chain payments
 | Resource | URL | Notes |
 |----------|-----|-------|
 | CKB Testnet Faucet | faucet.nervos.org | Get testnet CKB |
-| RUSD Stablecoin | testnet0815.stablepp.xyz | Mint testnet RUSD |
+| cWBTC Test Token | faucet-cwbtc.ckb.dev | Receive 100 Testnet cWBTC |
 | CKB Explorer | explorer.nervos.org | Testnet block explorer |
 | Fiber Dashboard | dashboard.fiber.channel | Network topology & stats |
 | Fiber Releases | GitHub Releases | Download latest binary |
+
+cWBTC is a UDT for experiments on Testnet. Stablecoin experiments are currently recommended on Testnet only.
 
 ### Public Testnet Nodes
 
 | Name | Pubkey | Auto-accept CKB | Auto-accept UDT |
 |------|--------|------------------|------------------|
-| fiber-testnet-public-bottle | 02b6d4e3ab86a2ca2fad6fae0ecb2e1e559e0b911939872a90abdda6d20302be71 | ≥ 500 CKB | RUSD ≥ 20 |
-| fiber-testnet-public-bracer | 0291a6576bd5a94bd74b27080a48340875338fff9f6d6361fe6b8db8d0d1912fcc | ≥ 500 CKB | RUSD ≥ 20 |
+| fiber-testnet-public-bottle | 02b6d4e3ab86a2ca2fad6fae0ecb2e1e559e0b911939872a90abdda6d20302be71 | ≥ 500 CKB | cWBTC ≥ 10 |
+| fiber-testnet-public-bracer | 0291a6576bd5a94bd74b27080a48340875338fff9f6d6361fe6b8db8d0d1912fcc | ≥ 500 CKB | cWBTC ≥ 10 |
 
 ## Common Patterns
 
