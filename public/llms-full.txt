@@ -896,14 +896,14 @@ Get the complete closescript from fnn-cli info under defaultfundinglockscript. A
 
 ## Next Steps
 
-- Transfer UDTs — open a UDT channel and make a direct Testnet token payment, using cWBTC as an example
+- Transfer Stablecoins — open a UDT channel and make a direct Testnet token payment, using cWBTC as an example
 - Network Resources — public nodes, faucets, explorers, and more
 
 ---
 
-## Transfer UDTs
+## Transfer Stablecoins
 
-Source: https://www.fiber.world/docs/quick-start/transfer-udt
+Source: https://www.fiber.world/docs/quick-start/transfer-stablecoin
 
 ## TL;DR
 
@@ -1453,7 +1453,7 @@ For new channels, verify that the selected public peer supports 0.10.x V2 channe
 | CKB Testnet Faucet | https://faucet.nervos.org | Get testnet CKB |
 | cWBTC Faucet | https://faucet-cwbtc.ckb.dev | Receive UDTs for Testnet experiments at a public Testnet address; 100 cWBTC per request |
 
-cWBTC is a UDT for experiments on Testnet and uses 8 decimals. See Transfer UDTs for a worked example with its whitelist and code dependency. Stablecoin experiments are currently recommended on Testnet only.
+cWBTC is a UDT for experiments on Testnet and uses 8 decimals. See Transfer Stablecoins for a worked example with its whitelist and code dependency. Stablecoin experiments are currently recommended on Testnet only.
 
 ## Block Explorers
 

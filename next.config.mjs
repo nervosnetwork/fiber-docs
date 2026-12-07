@@ -62,8 +62,6 @@ const config = {
     return [
       { source: '/docs/build/rusd-payment', destination: '/docs/build/cwbtc-payment', permanent: true },
       { source: '/downloads/fiber-rusd-payment.zip', destination: '/downloads/fiber-cwbtc-payment.zip', permanent: true },
-      { source: '/docs/quick-start/transfer-stablecoin', destination: '/docs/quick-start/transfer-udt', permanent: true },
-      { source: '/docs/quick-start/transfer-cwbtc', destination: '/docs/quick-start/transfer-udt', permanent: true },
       { source: "/:path*", has: [{ type: "host", value: "fiber.world" }], destination: "https://www.fiber.world/:path*", permanent: true },
       {"source": "/docs/api-reference/channel", "destination": "/docs/api-reference/channels/channel", "permanent": true},
       {"source": "/docs/api-reference/payment", "destination": "/docs/api-reference/payments/payment", "permanent": true},

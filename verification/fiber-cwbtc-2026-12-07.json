@@ -202,13 +202,11 @@
     "asset_description": "cWBTC is a UDT for experiments on Testnet.",
     "canonical_pages": [
       "/docs/build/cwbtc-payment",
-      "/docs/quick-start/transfer-udt"
+      "/docs/quick-start/transfer-stablecoin"
     ],
     "legacy_permanent_redirects": {
       "/docs/build/rusd-payment": "/docs/build/cwbtc-payment",
-      "/docs/quick-start/transfer-stablecoin": "/docs/quick-start/transfer-udt",
-      "/downloads/fiber-rusd-payment.zip": "/downloads/fiber-cwbtc-payment.zip",
-      "/docs/quick-start/transfer-cwbtc": "/docs/quick-start/transfer-udt"
+      "/downloads/fiber-rusd-payment.zip": "/downloads/fiber-cwbtc-payment.zip"
     },
     "updated_documents": [
       "content/docs/build/community-sdk/fiber-checkout.mdx",
@@ -219,7 +217,7 @@
       "content/docs/quick-start/basic-transfer.mdx",
       "content/docs/quick-start/network-resources.mdx",
       "content/docs/quick-start/run-a-node/index.mdx",
-      "content/docs/quick-start/transfer-udt.mdx",
+      "content/docs/quick-start/transfer-stablecoin.mdx",
       "content/docs/res/cheat-code.mdx"
     ],
     "checks": {
@@ -278,21 +276,9 @@
           "passed": true
         },
         {
-          "path": "/docs/quick-start/transfer-stablecoin",
-          "status": 308,
-          "location": "/docs/quick-start/transfer-udt",
-          "passed": true
-        },
-        {
           "path": "/downloads/fiber-rusd-payment.zip",
           "status": 308,
           "location": "/downloads/fiber-cwbtc-payment.zip",
-          "passed": true
-        },
-        {
-          "path": "/docs/quick-start/transfer-cwbtc",
-          "status": 308,
-          "location": "/docs/quick-start/transfer-udt",
           "passed": true
         },
         {
@@ -301,7 +287,7 @@
           "passed": true
         },
         {
-          "path": "/docs/quick-start/transfer-udt",
+          "path": "/docs/quick-start/transfer-stablecoin",
           "status": 200,
           "passed": true
         },
@@ -335,17 +321,24 @@
           "status": 200,
           "passed": true
         }
-      ]
+      ],
+      "final_native_guide_copy": {
+        "passed": true,
+        "title": "Transfer Stablecoins",
+        "canonical_url": "/docs/quick-start/transfer-stablecoin",
+        "scope": "Frontmatter, navigation entry, incoming link labels and generated documentation exports."
+      }
     },
     "runtime_evidence_note": "Native and Chrome payment/close results above were captured before the documentation migration. Their original source hashes and labels are preserved; migration checks are listed separately here.",
     "current_source_sha256": {
       "components/tutorials/fiber-cwbtc-asset.ts": "0f4daf92fcfdb43de4977ef5ac807ac0e8100f959e382f9e693efc5c0e0658fa",
       "components/tutorials/fiber-cwbtc-payment.tsx": "50869dd5fba3f3945facfa7c8aa76a2cf9f140ccef8fa4776733a64e5ff698a8",
       "content/docs/build/cwbtc-payment.mdx": "c3a852877a11b3d77a12c12fc7f2c233fd9fdf51213b5737c15ca3276ecf6bbc",
-      "content/docs/quick-start/transfer-udt.mdx": "ca5738f54e997c541c067889e6f3ea2b1506826e8f2a55cf9b7be8818d63e1b8"
+      "content/docs/quick-start/transfer-stablecoin.mdx": "acfcd392a5e2eb32481dc02942fce2f1184a9ab631ce8b850362340cc10a3620"
     },
-    "native_guide_title": "Transfer UDTs",
-    "example_asset_note": "The native guide covers UDT transfers generally and uses Testnet cWBTC as one example. It explains the configuration needed to use another UDT."
+    "native_guide_title": "Transfer Stablecoins",
+    "example_asset_note": "The native guide covers UDT transfers generally and uses Testnet cWBTC as one example. It explains the configuration needed to use another UDT.",
+    "native_original_url_retained": true
   },
   "pre_migration_findings": [
     "两篇正文及互动页面需要改用 cWBTC 的 type script 和 cell dependency，并显式配置 UDT 白名单。",

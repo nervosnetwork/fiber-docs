@@ -16,7 +16,7 @@ Fiber Network Node (FNN) is the reference Rust implementation. fiber-js provides
 - [Run a Native Node (Docker)](https://www.fiber.world/docs/quick-start/run-a-node/docker): Deploy the native Fiber Network Node using Docker
 - [Run a WASM Node](https://www.fiber.world/docs/quick-start/run-a-node/fiberjs): Run a Fiber node directly in your browser app
 - [Basic Transfer Example](https://www.fiber.world/docs/quick-start/basic-transfer): Learn how to set up and execute transfers between two nodes
-- [Transfer UDTs](https://www.fiber.world/docs/quick-start/transfer-udt): Transfer UDTs between two Fiber nodes using Testnet cWBTC as an example
+- [Transfer Stablecoins](https://www.fiber.world/docs/quick-start/transfer-stablecoin): Transfer UDTs between two Fiber nodes using Testnet cWBTC as an example
 - [Multi-hop Transfers](https://www.fiber.world/docs/quick-start/multi-hop-transfer): Route Testnet payments through Fiber's public relay nodes
 - [Network Resources](https://www.fiber.world/docs/quick-start/network-resources): All Fiber network resources in one place — public nodes, faucets, explorers, and more
 
