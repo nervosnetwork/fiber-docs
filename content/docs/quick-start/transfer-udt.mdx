@@ -1,6 +1,6 @@
 ---
-title: "Transfer cWBTC"
-description: Open a Testnet cWBTC channel and transfer tokens between two Fiber nodes
+title: "Transfer UDTs"
+description: Transfer UDTs between two Fiber nodes using Testnet cWBTC as an example
 date: 2026-12-07
 dependencies:
   - name: Fiber Node
@@ -13,11 +13,13 @@ import { Tabs, Tab } from 'fumadocs-ui/components/tabs';
 
 ## TL;DR
 
-Set up two nodes, open a UDT (test token) channel, and send cWBTC directly between them. Builds on the [Basic Transfer](/docs/quick-start/basic-transfer) example.
+Set up two nodes, open a UDT channel, and transfer tokens directly between them. This guide uses Testnet cWBTC as an example and builds on the [Basic Transfer](/docs/quick-start/basic-transfer) example.
 
 ## Overview
 
-This guide demonstrates a direct [UDT](https://docs.nervos.org/docs/tech-explanation/glossary#user-defined-token) transfer using Testnet cWBTC. For routing through relay nodes, continue with [Multi-hop Transfers](/docs/quick-start/multi-hop-transfer) after completing this guide.
+Fiber supports [UDT](https://docs.nervos.org/docs/tech-explanation/glossary#user-defined-token) transfers through payment channels. This guide uses Testnet cWBTC as one example UDT. For routing through relay nodes, continue with [Multi-hop Transfers](/docs/quick-start/multi-hop-transfer) after completing this guide.
+
+To use another UDT, configure its type script, cell dependency, and whitelist entry on both nodes, use that token's amount units, and check the peer's acceptance policy and CKB reserve requirements.
 
 <Callout type="info" title="Testnet UDT experiments">
 cWBTC is a UDT for experiments on Testnet. It demonstrates the token-channel flow. Stablecoin experiments are currently recommended on Testnet only.

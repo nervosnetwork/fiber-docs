@@ -202,12 +202,13 @@
     "asset_description": "cWBTC is a UDT for experiments on Testnet.",
     "canonical_pages": [
       "/docs/build/cwbtc-payment",
-      "/docs/quick-start/transfer-cwbtc"
+      "/docs/quick-start/transfer-udt"
     ],
     "legacy_permanent_redirects": {
       "/docs/build/rusd-payment": "/docs/build/cwbtc-payment",
-      "/docs/quick-start/transfer-stablecoin": "/docs/quick-start/transfer-cwbtc",
-      "/downloads/fiber-rusd-payment.zip": "/downloads/fiber-cwbtc-payment.zip"
+      "/docs/quick-start/transfer-stablecoin": "/docs/quick-start/transfer-udt",
+      "/downloads/fiber-rusd-payment.zip": "/downloads/fiber-cwbtc-payment.zip",
+      "/docs/quick-start/transfer-cwbtc": "/docs/quick-start/transfer-udt"
     },
     "updated_documents": [
       "content/docs/build/community-sdk/fiber-checkout.mdx",
@@ -218,7 +219,7 @@
       "content/docs/quick-start/basic-transfer.mdx",
       "content/docs/quick-start/network-resources.mdx",
       "content/docs/quick-start/run-a-node/index.mdx",
-      "content/docs/quick-start/transfer-cwbtc.mdx",
+      "content/docs/quick-start/transfer-udt.mdx",
       "content/docs/res/cheat-code.mdx"
     ],
     "checks": {
@@ -279,7 +280,7 @@
         {
           "path": "/docs/quick-start/transfer-stablecoin",
           "status": 308,
-          "location": "/docs/quick-start/transfer-cwbtc",
+          "location": "/docs/quick-start/transfer-udt",
           "passed": true
         },
         {
@@ -289,12 +290,18 @@
           "passed": true
         },
         {
+          "path": "/docs/quick-start/transfer-cwbtc",
+          "status": 308,
+          "location": "/docs/quick-start/transfer-udt",
+          "passed": true
+        },
+        {
           "path": "/docs/build/cwbtc-payment",
           "status": 200,
           "passed": true
         },
         {
-          "path": "/docs/quick-start/transfer-cwbtc",
+          "path": "/docs/quick-start/transfer-udt",
           "status": 200,
           "passed": true
         },
@@ -334,9 +341,11 @@
     "current_source_sha256": {
       "components/tutorials/fiber-cwbtc-asset.ts": "0f4daf92fcfdb43de4977ef5ac807ac0e8100f959e382f9e693efc5c0e0658fa",
       "components/tutorials/fiber-cwbtc-payment.tsx": "50869dd5fba3f3945facfa7c8aa76a2cf9f140ccef8fa4776733a64e5ff698a8",
-      "content/docs/quick-start/transfer-cwbtc.mdx": "bbdf06219d53d74ef3dae8bfb767e74d4f0ab8ca068ea4b576756ecb51a7f150",
-      "content/docs/build/cwbtc-payment.mdx": "c3a852877a11b3d77a12c12fc7f2c233fd9fdf51213b5737c15ca3276ecf6bbc"
-    }
+      "content/docs/build/cwbtc-payment.mdx": "c3a852877a11b3d77a12c12fc7f2c233fd9fdf51213b5737c15ca3276ecf6bbc",
+      "content/docs/quick-start/transfer-udt.mdx": "ca5738f54e997c541c067889e6f3ea2b1506826e8f2a55cf9b7be8818d63e1b8"
+    },
+    "native_guide_title": "Transfer UDTs",
+    "example_asset_note": "The native guide covers UDT transfers generally and uses Testnet cWBTC as one example. It explains the configuration needed to use another UDT."
   },
   "pre_migration_findings": [
     "两篇正文及互动页面需要改用 cWBTC 的 type script 和 cell dependency，并显式配置 UDT 白名单。",

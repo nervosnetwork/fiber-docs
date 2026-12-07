@@ -896,22 +896,24 @@ Get the complete closescript from fnn-cli info under defaultfundinglockscript. A
 
 ## Next Steps
 
-- Transfer cWBTC — open a cWBTC channel and make a direct Testnet token payment
+- Transfer UDTs — open a UDT channel and make a direct Testnet token payment, using cWBTC as an example
 - Network Resources — public nodes, faucets, explorers, and more
 
 ---
 
-## Transfer cWBTC
+## Transfer UDTs
 
-Source: https://www.fiber.world/docs/quick-start/transfer-cwbtc
+Source: https://www.fiber.world/docs/quick-start/transfer-udt
 
 ## TL;DR
 
-Set up two nodes, open a UDT (test token) channel, and send cWBTC directly between them. Builds on the Basic Transfer example.
+Set up two nodes, open a UDT channel, and transfer tokens directly between them. This guide uses Testnet cWBTC as an example and builds on the Basic Transfer example.
 
 ## Overview
 
-This guide demonstrates a direct UDT transfer using Testnet cWBTC. For routing through relay nodes, continue with Multi-hop Transfers after completing this guide.
+Fiber supports UDT transfers through payment channels. This guide uses Testnet cWBTC as one example UDT. For routing through relay nodes, continue with Multi-hop Transfers after completing this guide.
+
+To use another UDT, configure its type script, cell dependency, and whitelist entry on both nodes, use that token's amount units, and check the peer's acceptance policy and CKB reserve requirements.
 
 cWBTC is a UDT for experiments on Testnet. It demonstrates the token-channel flow. Stablecoin experiments are currently recommended on Testnet only.
 
@@ -1451,7 +1453,7 @@ For new channels, verify that the selected public peer supports 0.10.x V2 channe
 | CKB Testnet Faucet | https://faucet.nervos.org | Get testnet CKB |
 | cWBTC Faucet | https://faucet-cwbtc.ckb.dev | Receive UDTs for Testnet experiments at a public Testnet address; 100 cWBTC per request |
 
-cWBTC is a UDT for experiments on Testnet and uses 8 decimals. See Transfer cWBTC for its whitelist and code dependency. Stablecoin experiments are currently recommended on Testnet only.
+cWBTC is a UDT for experiments on Testnet and uses 8 decimals. See Transfer UDTs for a worked example with its whitelist and code dependency. Stablecoin experiments are currently recommended on Testnet only.
 
 ## Block Explorers
 
@@ -2484,7 +2486,7 @@ Asset availability for the current Testnet examples:
 | cWBTC | Not built in; the v0.1.2 custom-asset limitation below applies |
 | SEAL | Declared but marked unsupported because its type script is unset |
 
-This site uses cWBTC for Testnet token tutorials. cWBTC is a UDT for experiments on Testnet. Stablecoin experiments are currently recommended on Testnet only.
+This site uses cWBTC as an example for Testnet UDT transfers. cWBTC is a UDT for experiments on Testnet. Stablecoin experiments are currently recommended on Testnet only.
 
 For CKB, ckbToShannonHex(1) returns 0x5f5e100, or 100,000,000 shannons.
 For UDTs, calculate the integer using the token's verified decimal count and

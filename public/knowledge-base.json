@@ -1634,7 +1634,7 @@
     {
       "id": "chunk-233",
       "title": "fiber-checkout",
-      "content": "Invoice creation is not automatically idempotent. After a timeout, do not assume\nthat no invoice was created; reconcile the order before blindly regenerating\nmultiple invoices.\n\n## Assets and amount safety\n\nAsset availability for the current Testnet examples:\n\n| Asset | Status in the package |\n| --- | --- |\n| CKB | Built in, 8 decimal places |\n| cWBTC | Not built in; the v0.1.2 custom-asset limitation below applies |\n| SEAL | Declared but marked unsupported because its type script is unset |\n\nThis site uses [cWBTC for Testnet token tutorials](/docs/quick-start/transfer-cwbtc). cWBTC is a UDT for experiments on Testnet. Stablecoin experiments are currently recommended on Testnet only.",
+      "content": "Invoice creation is not automatically idempotent. After a timeout, do not assume\nthat no invoice was created; reconcile the order before blindly regenerating\nmultiple invoices.\n\n## Assets and amount safety\n\nAsset availability for the current Testnet examples:\n\n| Asset | Status in the package |\n| --- | --- |\n| CKB | Built in, 8 decimal places |\n| cWBTC | Not built in; the v0.1.2 custom-asset limitation below applies |\n| SEAL | Declared but marked unsupported because its type script is unset |\n\nThis site uses [cWBTC as an example for Testnet UDT transfers](/docs/quick-start/transfer-udt). cWBTC is a UDT for experiments on Testnet. Stablecoin experiments are currently recommended on Testnet only.",
       "url": "/docs/build/community-sdk/fiber-checkout",
       "source": "docs/build/community-sdk/fiber-checkout.mdx"
     },
@@ -6058,7 +6058,7 @@
     {
       "id": "chunk-865",
       "title": "Basic Transfer Example",
-      "content": "<Callout type=\"info\" title=\"Prefer a cooperative close\">\nGet the complete `close_script` from `fnn-cli info` under `default_funding_lock_script`. A cooperative close (`force: false`) is fast and requires both peers to be online. Use `force: true` only when the peer is unavailable; a force close uses the channel's saved close parameters and locks funds until the commitment delay passes.\n</Callout>\n\n## Next Steps\n\n- [Transfer cWBTC](/docs/quick-start/transfer-cwbtc) — open a cWBTC channel and make a direct Testnet token payment\n- [Network Resources](/docs/quick-start/network-resources) — public nodes, faucets, explorers, and more",
+      "content": "<Callout type=\"info\" title=\"Prefer a cooperative close\">\nGet the complete `close_script` from `fnn-cli info` under `default_funding_lock_script`. A cooperative close (`force: false`) is fast and requires both peers to be online. Use `force: true` only when the peer is unavailable; a force close uses the channel's saved close parameters and locks funds until the commitment delay passes.\n</Callout>\n\n## Next Steps\n\n- [Transfer UDTs](/docs/quick-start/transfer-udt) — open a UDT channel and make a direct Testnet token payment, using cWBTC as an example\n- [Network Resources](/docs/quick-start/network-resources) — public nodes, faucets, explorers, and more",
       "url": "/docs/quick-start/basic-transfer",
       "source": "docs/quick-start/basic-transfer.mdx"
     },
@@ -6226,7 +6226,7 @@
     {
       "id": "chunk-889",
       "title": "Network Resources",
-      "content": "| Resource | URL | Notes |\n|----------|-----|-------|\n| CKB Testnet Faucet | [https://faucet.nervos.org](https://faucet.nervos.org) | Get testnet CKB |\n| cWBTC Faucet | [https://faucet-cwbtc.ckb.dev](https://faucet-cwbtc.ckb.dev) | Receive UDTs for Testnet experiments at a public Testnet address; 100 cWBTC per request |\n\ncWBTC is a UDT for experiments on Testnet and uses 8 decimals. See [Transfer cWBTC](/docs/quick-start/transfer-cwbtc) for its whitelist and code dependency. Stablecoin experiments are currently recommended on Testnet only.\n\n## Block Explorers",
+      "content": "| Resource | URL | Notes |\n|----------|-----|-------|\n| CKB Testnet Faucet | [https://faucet.nervos.org](https://faucet.nervos.org) | Get testnet CKB |\n| cWBTC Faucet | [https://faucet-cwbtc.ckb.dev](https://faucet-cwbtc.ckb.dev) | Receive UDTs for Testnet experiments at a public Testnet address; 100 cWBTC per request |\n\ncWBTC is a UDT for experiments on Testnet and uses 8 decimals. See [Transfer UDTs](/docs/quick-start/transfer-udt) for a worked example with its whitelist and code dependency. Stablecoin experiments are currently recommended on Testnet only.\n\n## Block Explorers",
       "url": "/docs/quick-start/network-resources",
       "source": "docs/quick-start/network-resources.mdx"
     },
@@ -6652,157 +6652,157 @@
     },
     {
       "id": "chunk-950",
-      "title": "Transfer cWBTC",
-      "content": "import { Callout } from 'fumadocs-ui/components/callout';\nimport { Tabs, Tab } from 'fumadocs-ui/components/tabs';\n\n## TL;DR\n\nSet up two nodes, open a UDT (test token) channel, and send cWBTC directly between them. Builds on the [Basic Transfer](/docs/quick-start/basic-transfer) example.\n\n## Overview\n\nThis guide demonstrates a direct [UDT](https://docs.nervos.org/docs/tech-explanation/glossary#user-defined-token) transfer using Testnet cWBTC. For routing through relay nodes, continue with [Multi-hop Transfers](/docs/quick-start/multi-hop-transfer) after completing this guide.\n\n<Callout type=\"info\" title=\"Testnet UDT experiments\">\ncWBTC is a UDT for experiments on Testnet. It demonstrates the token-channel flow. Stablecoin experiments are currently recommended on Testnet only.\n</Callout>",
-      "url": "/docs/quick-start/transfer-cwbtc",
-      "source": "docs/quick-start/transfer-cwbtc.mdx"
+      "title": "Transfer UDTs",
+      "content": "import { Callout } from 'fumadocs-ui/components/callout';\nimport { Tabs, Tab } from 'fumadocs-ui/components/tabs';\n\n## TL;DR\n\nSet up two nodes, open a UDT channel, and transfer tokens directly between them. This guide uses Testnet cWBTC as an example and builds on the [Basic Transfer](/docs/quick-start/basic-transfer) example.\n\n## Overview\n\nFiber supports [UDT](https://docs.nervos.org/docs/tech-explanation/glossary#user-defined-token) transfers through payment channels. This guide uses Testnet cWBTC as one example UDT. For routing through relay nodes, continue with [Multi-hop Transfers](/docs/quick-start/multi-hop-transfer) after completing this guide.",
+      "url": "/docs/quick-start/transfer-udt",
+      "source": "docs/quick-start/transfer-udt.mdx"
     },
     {
       "id": "chunk-951",
-      "title": "Transfer cWBTC",
-      "content": "## Prerequisites\n\n- Completed [Basic Transfer](/docs/quick-start/basic-transfer)\n- [curl](https://curl.se/) for RPC calls\n- [ckb-cli](https://github.com/nervosnetwork/ckb-cli) for key management\n\n## Setting Up Your Environment\n\n### 1. Prepare Fiber Binary\n\nDownload the v0.10.1 package for your platform from [GitHub Releases](https://github.com/nervosnetwork/fiber/releases/tag/v0.10.1). For example, on an Apple Silicon Mac:\n\n```sh\ncurl -LO https://github.com/nervosnetwork/fiber/releases/download/v0.10.1/fnn_v0.10.1-aarch64-darwin-portable.tar.gz\ntar -xzf fnn_v0.10.1-aarch64-darwin-portable.tar.gz\n./fnn --version\n```",
-      "url": "/docs/quick-start/transfer-cwbtc",
-      "source": "docs/quick-start/transfer-cwbtc.mdx"
+      "title": "Transfer UDTs",
+      "content": "To use another UDT, configure its type script, cell dependency, and whitelist entry on both nodes, use that token's amount units, and check the peer's acceptance policy and CKB reserve requirements.\n\n<Callout type=\"info\" title=\"Testnet UDT experiments\">\ncWBTC is a UDT for experiments on Testnet. It demonstrates the token-channel flow. Stablecoin experiments are currently recommended on Testnet only.\n</Callout>\n\n## Prerequisites\n\n- Completed [Basic Transfer](/docs/quick-start/basic-transfer)\n- [curl](https://curl.se/) for RPC calls\n- [ckb-cli](https://github.com/nervosnetwork/ckb-cli) for key management\n\n## Setting Up Your Environment\n\n### 1. Prepare Fiber Binary",
+      "url": "/docs/quick-start/transfer-udt",
+      "source": "docs/quick-start/transfer-udt.mdx"
     },
     {
       "id": "chunk-952",
-      "title": "Transfer cWBTC",
-      "content": "The final command should report `Fiber v0.10.1`. To build instead, check out the matching tag with `git clone --branch v0.10.1 --depth 1 https://github.com/nervosnetwork/fiber.git` before running `cargo build --release`.\n\n<Callout type=\"info\" title=\"macOS Security\">\n```sh\nxattr -d com.apple.quarantine fnn fnn-cli\n```\n</Callout>\n\n### 2. Configure Two Nodes\n\n```sh\nfor node in node1 node2; do\n  mkdir $node\n  cp fnn $node/\n  cp fnn-cli $node/\n  cp config/testnet/config.yml $node/\ndone\n```\n\nIf you built from source, copy `target/release/fnn` and `target/release/fnn-cli` instead of the release-package paths shown above.\n\nCreate a CKB account for each node and export the keys:\n\n```sh\nckb-cli account new  # repeat twice, save each lock_arg",
-      "url": "/docs/quick-start/transfer-cwbtc",
-      "source": "docs/quick-start/transfer-cwbtc.mdx"
+      "title": "Transfer UDTs",
+      "content": "Download the v0.10.1 package for your platform from [GitHub Releases](https://github.com/nervosnetwork/fiber/releases/tag/v0.10.1). For example, on an Apple Silicon Mac:\n\n```sh\ncurl -LO https://github.com/nervosnetwork/fiber/releases/download/v0.10.1/fnn_v0.10.1-aarch64-darwin-portable.tar.gz\ntar -xzf fnn_v0.10.1-aarch64-darwin-portable.tar.gz\n./fnn --version\n```\n\nThe final command should report `Fiber v0.10.1`. To build instead, check out the matching tag with `git clone --branch v0.10.1 --depth 1 https://github.com/nervosnetwork/fiber.git` before running `cargo build --release`.\n\n<Callout type=\"info\" title=\"macOS Security\">\n```sh\nxattr -d com.apple.quarantine fnn fnn-cli\n```\n</Callout>\n\n### 2. Configure Two Nodes",
+      "url": "/docs/quick-start/transfer-udt",
+      "source": "docs/quick-start/transfer-udt.mdx"
     },
     {
       "id": "chunk-953",
-      "title": "Transfer cWBTC",
-      "content": "# For each node directory:\nmkdir ckb\nckb-cli account export --lock-arg <node_lock_arg> --extended-privkey-path ./ckb/exported-key\nsed -n '1{s/^0x//;p;}' ./ckb/exported-key > ./ckb/key\nchmod 600 ./ckb/key\n```\n\n<Callout type=\"warning\" title=\"Key File Format\">\n`ckb/key` must contain only the 64-character hex private key, no `0x` prefix.\n</Callout>\n\nGet Testnet funds:\n- CKB: [https://faucet.nervos.org](https://faucet.nervos.org/)\n- cWBTC: [https://faucet-cwbtc.ckb.dev/](https://faucet-cwbtc.ckb.dev/) — enter the public CKB Testnet address shown by `ckb-cli util key-info --privkey-path ./ckb/key`. The faucet sends 100 cWBTC directly to that address; no wallet connection is required.\n\n### 3. Configure Ports\n\n- Node 1: RPC `8227`, P2P `8228`\n- Node 2: RPC `8237`, P2P `8238`",
-      "url": "/docs/quick-start/transfer-cwbtc",
-      "source": "docs/quick-start/transfer-cwbtc.mdx"
+      "title": "Transfer UDTs",
+      "content": "```sh\nfor node in node1 node2; do\n  mkdir $node\n  cp fnn $node/\n  cp fnn-cli $node/\n  cp config/testnet/config.yml $node/\ndone\n```\n\nIf you built from source, copy `target/release/fnn` and `target/release/fnn-cli` instead of the release-package paths shown above.\n\nCreate a CKB account for each node and export the keys:\n\n```sh\nckb-cli account new  # repeat twice, save each lock_arg\n\n# For each node directory:\nmkdir ckb\nckb-cli account export --lock-arg <node_lock_arg> --extended-privkey-path ./ckb/exported-key\nsed -n '1{s/^0x//;p;}' ./ckb/exported-key > ./ckb/key\nchmod 600 ./ckb/key\n```\n\n<Callout type=\"warning\" title=\"Key File Format\">\n`ckb/key` must contain only the 64-character hex private key, no `0x` prefix.\n</Callout>",
+      "url": "/docs/quick-start/transfer-udt",
+      "source": "docs/quick-start/transfer-udt.mdx"
     },
     {
       "id": "chunk-954",
-      "title": "Transfer cWBTC",
-      "content": "Keep Node 1's listening ports from the release config. Change Node 2's listening ports:\n\n```sh\nsed -i.bak 's|/ip4/0.0.0.0/tcp/8228|/ip4/127.0.0.1/tcp/8238|' node2/config.yml\nsed -i.bak 's|127.0.0.1:8227|127.0.0.1:8237|' node2/config.yml\n```\n\nReplace `ckb.udt_whitelist` in **both** release configs with the cWBTC entry below. The release configuration does not enable this token by default. Keep the other Testnet contract settings from the matching release.",
-      "url": "/docs/quick-start/transfer-cwbtc",
-      "source": "docs/quick-start/transfer-cwbtc.mdx"
+      "title": "Transfer UDTs",
+      "content": "Get Testnet funds:\n- CKB: [https://faucet.nervos.org](https://faucet.nervos.org/)\n- cWBTC: [https://faucet-cwbtc.ckb.dev/](https://faucet-cwbtc.ckb.dev/) — enter the public CKB Testnet address shown by `ckb-cli util key-info --privkey-path ./ckb/key`. The faucet sends 100 cWBTC directly to that address; no wallet connection is required.\n\n### 3. Configure Ports\n\n- Node 1: RPC `8227`, P2P `8228`\n- Node 2: RPC `8237`, P2P `8238`\n\nKeep Node 1's listening ports from the release config. Change Node 2's listening ports:\n\n```sh\nsed -i.bak 's|/ip4/0.0.0.0/tcp/8228|/ip4/127.0.0.1/tcp/8238|' node2/config.yml\nsed -i.bak 's|127.0.0.1:8227|127.0.0.1:8237|' node2/config.yml\n```",
+      "url": "/docs/quick-start/transfer-udt",
+      "source": "docs/quick-start/transfer-udt.mdx"
     },
     {
       "id": "chunk-955",
-      "title": "Transfer cWBTC",
-      "content": "```yaml\nckb:\n  rpc_url: \"https://testnet.ckbapp.dev/\"\n  udt_whitelist:\n    - name: cWBTC\n      script:\n        code_hash: \"0x25c29dc317811a6f6f3985a7a9ebc4838bd388d19d0feeecf0bcd60f6c0975bb\"\n        hash_type: type\n        args: \"^0x9a1086531ed6dc69e0bd44cef5278e03faf3015b31aff60b08fb87663ce8507100000000$\"\n      cell_deps:\n        - cell_dep:\n            out_point:\n              tx_hash: \"0xbf6fb538763efec2a70a6a3dcb7242787087e1030c4e7d86585bc63a9d337f5f\"\n              index: \"0x0\"\n            dep_type: code\n      auto_accept_amount: 1000000000\n```",
-      "url": "/docs/quick-start/transfer-cwbtc",
-      "source": "docs/quick-start/transfer-cwbtc.mdx"
+      "title": "Transfer UDTs",
+      "content": "Replace `ckb.udt_whitelist` in **both** release configs with the cWBTC entry below. The release configuration does not enable this token by default. Keep the other Testnet contract settings from the matching release.\n\n```yaml\nckb:\n  rpc_url: \"https://testnet.ckbapp.dev/\"\n  udt_whitelist:\n    - name: cWBTC\n      script:\n        code_hash: \"0x25c29dc317811a6f6f3985a7a9ebc4838bd388d19d0feeecf0bcd60f6c0975bb\"\n        hash_type: type\n        args: \"^0x9a1086531ed6dc69e0bd44cef5278e03faf3015b31aff60b08fb87663ce8507100000000$\"\n      cell_deps:\n        - cell_dep:\n            out_point:\n              tx_hash: \"0xbf6fb538763efec2a70a6a3dcb7242787087e1030c4e7d86585bc63a9d337f5f\"\n              index: \"0x0\"\n            dep_type: code\n      auto_accept_amount: 1000000000\n```",
+      "url": "/docs/quick-start/transfer-udt",
+      "source": "docs/quick-start/transfer-udt.mdx"
     },
     {
       "id": "chunk-956",
-      "title": "Transfer cWBTC",
+      "title": "Transfer UDTs",
       "content": "The token has 8 decimals, so `1000000000` means 10 cWBTC. This guide funds 20 cWBTC; Bottle and Bracer advertised a 10 cWBTC auto-accept minimum when checked on 2026-12-07. The [faucet developer guide](https://faucet-cwbtc.ckb.dev/guide.html) and its [token metadata](https://faucet-cwbtc.ckb.dev/api/info) provide the Testnet script and dependency.\n\n### 4. Start Both Nodes\n\n```sh\n# Terminal 1\ncd node1 && FIBER_SECRET_KEY_PASSWORD='password1' RUST_LOG=info ./fnn -c config.yml -d .\n\n# Terminal 2\ncd node2 && FIBER_SECRET_KEY_PASSWORD='password2' RUST_LOG=info ./fnn -c config.yml -d .\n\n```\n\n## Creating cWBTC Payment Channels\n\n### 1. Connect Node 1 and Node 2",
-      "url": "/docs/quick-start/transfer-cwbtc",
-      "source": "docs/quick-start/transfer-cwbtc.mdx"
+      "url": "/docs/quick-start/transfer-udt",
+      "source": "docs/quick-start/transfer-udt.mdx"
     },
     {
       "id": "chunk-957",
-      "title": "Transfer cWBTC",
+      "title": "Transfer UDTs",
       "content": "<Tabs items={['CLI', 'RPC', 'CCC']}>\n  <Tab value=\"CLI\">\n```sh\ncd node1 && ./fnn-cli peer connect_peer \\\n  --address \"/ip4/127.0.0.1/tcp/8238\" \\\n  --pubkey <node2_pubkey> \\\n  --save false\n```\n  </Tab>\n  <Tab value=\"RPC\">\n```sh\ncurl --location 'http://127.0.0.1:8227' \\\n  --header 'Content-Type: application/json' \\\n  --data '{\n    \"id\": 42, \"jsonrpc\": \"2.0\", \"method\": \"connect_peer\",\n    \"params\": [{\"pubkey\": \"<node2_pubkey>\", \"address\": \"/ip4/127.0.0.1/tcp/8238\", \"save\": false}]\n  }'\n```\n  </Tab>\n  <Tab value=\"CCC\">\n```typescript\nawait sdk.connectPeer({\n  address: \"/ip4/127.0.0.1/tcp/8238\",\n  pubkey: \"<node2_pubkey>\",\n  save: false,\n});\n```\n  </Tab>\n</Tabs>",
-      "url": "/docs/quick-start/transfer-cwbtc",
-      "source": "docs/quick-start/transfer-cwbtc.mdx"
+      "url": "/docs/quick-start/transfer-udt",
+      "source": "docs/quick-start/transfer-udt.mdx"
     },
     {
       "id": "chunk-958",
-      "title": "Transfer cWBTC",
+      "title": "Transfer UDTs",
       "content": "Get Node 2's pubkey: `cd node2 && ./fnn-cli --url http://127.0.0.1:8237 info`. `save: false` avoids persisting a local address that includes no routable `/p2p/...` suffix.\n\n### 2. Open a cWBTC Channel (Node 1 → Node 2)\n\nThe `funding_udt_type_script` identifies the cWBTC token:",
-      "url": "/docs/quick-start/transfer-cwbtc",
-      "source": "docs/quick-start/transfer-cwbtc.mdx"
+      "url": "/docs/quick-start/transfer-udt",
+      "source": "docs/quick-start/transfer-udt.mdx"
     },
     {
       "id": "chunk-959",
-      "title": "Transfer cWBTC",
+      "title": "Transfer UDTs",
       "content": "<Tabs items={['CLI', 'RPC', 'CCC']}>\n  <Tab value=\"CLI\">\n```sh\ncd node1 && ./fnn-cli channel open_channel \\\n  --pubkey <node2_pubkey> \\\n  --funding-amount 2000000000 \\\n  --public true \\\n  --funding-udt-type-script '{\"code_hash\":\"0x25c29dc317811a6f6f3985a7a9ebc4838bd388d19d0feeecf0bcd60f6c0975bb\",\"hash_type\":\"type\",\"args\":\"0x9a1086531ed6dc69e0bd44cef5278e03faf3015b31aff60b08fb87663ce8507100000000\"}'\n```\n  </Tab>\n  <Tab value=\"RPC\">\n```sh\ncurl --location 'http://127.0.0.1:8227' \\\n  --header 'Content-Type: application/json' \\\n  --data '{\n    \"id\": 42, \"jsonrpc\": \"2.0\", \"method\": \"open_channel\",\n    \"params\": [{\n      \"pubkey\": \"<node2_pubkey>\",\n      \"funding_amount\": \"0x77359400\",\n      \"public\": true,\n      \"funding_udt_type_script\": {\n        \"code_hash\": \"0x25c29dc317811a6f6f3985a7a9ebc4838bd388d19d0feeecf0bcd60f6c0975bb\",\n        \"hash_type\": \"type\",\n        \"args\": \"0x9a1086531ed6dc69e0bd44cef5278e03faf3015b31aff60b08fb87663ce8507100000000\"\n      }\n    }]\n  }'\n```\n  </Tab>\n  <Tab value=\"CCC\">\n```typescript\n// fundingAmount: 0x77359400 = 2,000,000,000 base units = 20 cWBTC\nconst tempChannelId = await sdk.openChannel({\n  pubkey: \"<node2_pubkey>\",\n  fundingAmount: \"0x77359400\",\n  public: true,\n  fundingUdtTypeScript: {\n    codeHash: \"0x25c29dc317811a6f6f3985a7a9ebc4838bd388d19d0feeecf0bcd60f6c0975bb\",\n    hashType: \"type\",\n    args: \"0x9a1086531ed6dc69e0bd44cef5278e03faf3015b31aff60b08fb87663ce8507100000000\",\n  },\n});\nconsole.log(\"Temporary channel ID:\", tempChannelId);\n```\n  </Tab>\n</Tabs>",
-      "url": "/docs/quick-start/transfer-cwbtc",
-      "source": "docs/quick-start/transfer-cwbtc.mdx"
+      "url": "/docs/quick-start/transfer-udt",
+      "source": "docs/quick-start/transfer-udt.mdx"
     },
     {
       "id": "chunk-960",
-      "title": "Transfer cWBTC",
+      "title": "Transfer UDTs",
       "content": "<Callout type=\"warning\" title=\"CKB Requirement\">\nFor this cWBTC type script, a V2 UDT channel reserves 185 CKB from each participant for commitment-cell capacity and the shutdown fee. Longer custom shutdown scripts can require more. Fund both node accounts with CKB plus transaction fees, and fund Node 1 with at least 20 cWBTC. For this walkthrough, at least 500 Testnet CKB per node is a practical starting balance for reserves, token change cells, and fees. UDT funding amounts do not include this separate CKB reserve.\n</Callout>",
-      "url": "/docs/quick-start/transfer-cwbtc",
-      "source": "docs/quick-start/transfer-cwbtc.mdx"
+      "url": "/docs/quick-start/transfer-udt",
+      "source": "docs/quick-start/transfer-udt.mdx"
     },
     {
       "id": "chunk-961",
-      "title": "Transfer cWBTC",
+      "title": "Transfer UDTs",
       "content": "<Callout type=\"info\" title=\"Why funding-amount 10 also runs\">\nFiber passes UDT amounts through as raw unsigned integers and does not apply the token's display decimals. Therefore, `--funding-amount 10` is valid, but for this 8-decimal Testnet cWBTC deployment it funds 10 base units (`0.00000010 cWBTC`), not 10 cWBTC.\n</Callout>\n\n### 3. Monitor Channel Status\n\nWait until `state.state_name` becomes `\"ChannelReady\"`:",
-      "url": "/docs/quick-start/transfer-cwbtc",
-      "source": "docs/quick-start/transfer-cwbtc.mdx"
+      "url": "/docs/quick-start/transfer-udt",
+      "source": "docs/quick-start/transfer-udt.mdx"
     },
     {
       "id": "chunk-962",
-      "title": "Transfer cWBTC",
+      "title": "Transfer UDTs",
       "content": "<Tabs items={['CLI', 'RPC', 'CCC']}>\n  <Tab value=\"CLI\">\n```sh\n./fnn-cli channel list_channels\n```\n  </Tab>\n  <Tab value=\"RPC\">\n```sh\ncurl --location 'http://127.0.0.1:8227' \\\n  --header 'Content-Type: application/json' \\\n  --data '{\"id\": 42, \"jsonrpc\": \"2.0\", \"method\": \"list_channels\", \"params\": [{}]}'\n```\n  </Tab>\n  <Tab value=\"CCC\">\n```typescript\nconst channels = await sdk.listChannels();\nfor (const ch of channels) {\n  console.log(`${ch.channelId} — ${ch.state.stateName}`);\n}\n```\n  </Tab>\n</Tabs>\n\n## Generating Invoices and Making Payments\n\n### 1. Generate a cWBTC Invoice on Node 2",
-      "url": "/docs/quick-start/transfer-cwbtc",
-      "source": "docs/quick-start/transfer-cwbtc.mdx"
+      "url": "/docs/quick-start/transfer-udt",
+      "source": "docs/quick-start/transfer-udt.mdx"
     },
     {
       "id": "chunk-963",
-      "title": "Transfer cWBTC",
+      "title": "Transfer UDTs",
       "content": "<Tabs items={['CLI', 'RPC', 'CCC']}>\n  <Tab value=\"CLI\">\n```sh\ncd node2 && ./fnn-cli --url http://127.0.0.1:8237 invoice new_invoice \\\n  --amount 100000000 \\\n  --currency Fibt \\\n  --description \"test cWBTC invoice\" \\\n  --expiry 3600 \\\n  --udt-type-script '{\"code_hash\":\"0x25c29dc317811a6f6f3985a7a9ebc4838bd388d19d0feeecf0bcd60f6c0975bb\",\"hash_type\":\"type\",\"args\":\"0x9a1086531ed6dc69e0bd44cef5278e03faf3015b31aff60b08fb87663ce8507100000000\"}'\n```\n  </Tab>\n  <Tab value=\"RPC\">\n```sh\ncurl --location 'http://127.0.0.1:8237' \\\n  --header 'Content-Type: application/json' \\\n  --data '{\n    \"id\": 42, \"jsonrpc\": \"2.0\", \"method\": \"new_invoice\",\n    \"params\": [{\n      \"amount\": \"0x5f5e100\",\n      \"currency\": \"Fibt\",\n      \"description\": \"test cWBTC invoice\",\n      \"expiry\": \"0xe10\",\n      \"udt_type_script\": {\n        \"code_hash\": \"0x25c29dc317811a6f6f3985a7a9ebc4838bd388d19d0feeecf0bcd60f6c0975bb\",\n        \"hash_type\": \"type\",\n        \"args\": \"0x9a1086531ed6dc69e0bd44cef5278e03faf3015b31aff60b08fb87663ce8507100000000\"\n      }\n    }]\n  }'\n```\n  </Tab>\n  <Tab value=\"CCC\">\n```typescript\n// Create invoice on Node 2\nconst node2 = new FiberSDK({ endpoint: \"http://127.0.0.1:8237\" });\nconst paymentPreimage = \"0x\" + Array.from(\n  crypto.getRandomValues(new Uint8Array(32)),\n  (byte) => byte.toString(16).padStart(2, \"0\"),\n).join(\"\");\nconst { invoiceAddress } = await node2.newInvoice({\n  amount: \"0x5f5e100\",\n  currency: \"Fibt\",\n  description: \"test cWBTC invoice\",\n  expiry: \"0xe10\",\n  paymentPreimage,\n  udtTypeScript: {\n    codeHash: \"0x25c29dc317811a6f6f3985a7a9ebc4838bd388d19d0feeecf0bcd60f6c0975bb\",\n    hashType: \"type\",\n    args: \"0x9a1086531ed6dc69e0bd44cef5278e03faf3015b31aff60b08fb87663ce8507100000000\",\n  },\n});\nconsole.log(\"Invoice:\", invoiceAddress);\n```\n  </Tab>\n</Tabs>",
-      "url": "/docs/quick-start/transfer-cwbtc",
-      "source": "docs/quick-start/transfer-cwbtc.mdx"
+      "url": "/docs/quick-start/transfer-udt",
+      "source": "docs/quick-start/transfer-udt.mdx"
     },
     {
       "id": "chunk-964",
-      "title": "Transfer cWBTC",
+      "title": "Transfer UDTs",
       "content": "<Callout type=\"info\">\nThe `payment_preimage` is auto-generated by both CLI and RPC. You can optionally provide your own with `\"payment_preimage\": \"<your_preimage>\"` in the RPC params if needed.\n</Callout>\n\n### 2. Send the cWBTC Payment from Node 1\n\n<Tabs items={['CLI', 'RPC', 'CCC']}>\n  <Tab value=\"CLI\">\n```sh\ncd node1 && ./fnn-cli payment send_payment --invoice \"fibt10000000001p...\"\n\n# Poll with the payment_hash returned above\n./fnn-cli payment get_payment --payment-hash <payment_hash>\n```\n  </Tab>\n  <Tab value=\"RPC\">\n```sh\ncurl --location 'http://127.0.0.1:8227' \\\n  --header 'Content-Type: application/json' \\\n  --data '{\n    \"id\": 42, \"jsonrpc\": \"2.0\", \"method\": \"send_payment\",\n    \"params\": [{\"invoice\": \"fibt10000000001p...\"}]\n  }'",
-      "url": "/docs/quick-start/transfer-cwbtc",
-      "source": "docs/quick-start/transfer-cwbtc.mdx"
+      "url": "/docs/quick-start/transfer-udt",
+      "source": "docs/quick-start/transfer-udt.mdx"
     },
     {
       "id": "chunk-965",
-      "title": "Transfer cWBTC",
+      "title": "Transfer UDTs",
       "content": "# Poll with the payment_hash returned above\ncurl --location 'http://127.0.0.1:8227' \\\n  --header 'Content-Type: application/json' \\\n  --data '{\n    \"id\": 43, \"jsonrpc\": \"2.0\", \"method\": \"get_payment\",\n    \"params\": [{\"payment_hash\": \"<payment_hash>\"}]\n  }'\n```\n  </Tab>\n  <Tab value=\"CCC\">\n```typescript\nconst result = await sdk.sendPayment({ invoice: \"fibt10000000001p...\" });\nconsole.log(\"Payment hash:\", result.paymentHash);\nconsole.log(\"Status:\", result.status);\n\nconst final = await sdk.getPayment({ paymentHash: result.paymentHash });\nconsole.log(\"Final status:\", final.status);\n// Repeat getPayment while the status is Created or Inflight.\n```\n  </Tab>\n</Tabs>",
-      "url": "/docs/quick-start/transfer-cwbtc",
-      "source": "docs/quick-start/transfer-cwbtc.mdx"
+      "url": "/docs/quick-start/transfer-udt",
+      "source": "docs/quick-start/transfer-udt.mdx"
     },
     {
       "id": "chunk-966",
-      "title": "Transfer cWBTC",
+      "title": "Transfer UDTs",
       "content": "After a successful 1 cWBTC payment, Node 1's local cWBTC balance decreases by `100000000` base units and Node 2's local cWBTC balance increases by the same amount.\n\n<Callout type=\"warning\" title=\"Payments are asynchronous\">\n`send_payment` can initially return `Created` or `Inflight`. Poll `get_payment` with the returned `payment_hash` until the status is `Success` or `Failed` before treating the transfer as complete.\n</Callout>\n\n### 3. Check Channel Balance\n\n<Tabs items={['CLI', 'RPC', 'CCC']}>\n  <Tab value=\"CLI\">\n```sh\n# Node 1\n./fnn-cli channel list_channels",
-      "url": "/docs/quick-start/transfer-cwbtc",
-      "source": "docs/quick-start/transfer-cwbtc.mdx"
+      "url": "/docs/quick-start/transfer-udt",
+      "source": "docs/quick-start/transfer-udt.mdx"
     },
     {
       "id": "chunk-967",
-      "title": "Transfer cWBTC",
+      "title": "Transfer UDTs",
       "content": "# Node 2\n./fnn-cli --url http://127.0.0.1:8237 channel list_channels\n```\n  </Tab>\n  <Tab value=\"RPC\">\n```sh\ncurl --location 'http://127.0.0.1:8227' \\\n  --header 'Content-Type: application/json' \\\n  --data '{\"id\": 42, \"jsonrpc\": \"2.0\", \"method\": \"list_channels\", \"params\": [{}]}'\n```\n  </Tab>\n  <Tab value=\"CCC\">\n```typescript\n// Node 1\nconst node1Channels = await sdk.listChannels();\nfor (const ch of node1Channels) {\n  console.log(`local: ${ch.localBalance}, remote: ${ch.remoteBalance}`);\n}\n\n// Node 2\nconst node2Channels = await node2.listChannels();\nfor (const ch of node2Channels) {\n  console.log(`local: ${ch.localBalance}, remote: ${ch.remoteBalance}`);\n}\n```\n  </Tab>\n</Tabs>\n\n## Closing the Channel",
-      "url": "/docs/quick-start/transfer-cwbtc",
-      "source": "docs/quick-start/transfer-cwbtc.mdx"
+      "url": "/docs/quick-start/transfer-udt",
+      "source": "docs/quick-start/transfer-udt.mdx"
     },
     {
       "id": "chunk-968",
-      "title": "Transfer cWBTC",
+      "title": "Transfer UDTs",
       "content": "<Tabs items={['CLI', 'RPC', 'CCC']}>\n  <Tab value=\"CLI\">\n```sh\ncd node1 && ./fnn-cli channel shutdown_channel \\\n  --channel-id <channel_id> \\\n  --close-script '{\"code_hash\":\"0x9bd7e06f3ecf4be0f2fcd2188b23f1b9fcc88e5d4b65a8637b17723bbda3cce8\",\"hash_type\":\"type\",\"args\":\"<your_lock_arg>\"}' \\\n  --fee-rate 1000 \\\n  --force false\n```\n  </Tab>\n  <Tab value=\"RPC\">\n```sh\ncurl --location 'http://127.0.0.1:8227' \\\n  --header 'Content-Type: application/json' \\\n  --data '{\n    \"id\": 42, \"jsonrpc\": \"2.0\", \"method\": \"shutdown_channel\",\n    \"params\": [{\n      \"channel_id\": \"<channel_id>\",\n      \"close_script\": {\n        \"code_hash\": \"0x9bd7e06f3ecf4be0f2fcd2188b23f1b9fcc88e5d4b65a8637b17723bbda3cce8\",\n        \"hash_type\": \"type\",\n        \"args\": \"<your_lock_arg>\"\n      },\n      \"fee_rate\": \"0x3e8\",\n      \"force\": false\n    }]\n  }'\n```\n  </Tab>\n  <Tab value=\"CCC\">\n```typescript\nawait sdk.shutdownChannel({\n  channelId: \"<channel_id>\",\n  closeScript: {\n    codeHash: \"0x9bd7e06f3ecf4be0f2fcd2188b23f1b9fcc88e5d4b65a8637b17723bbda3cce8\",\n    hashType: \"type\",\n    args: \"<your_lock_arg>\",\n  },\n  feeRate: \"0x3e8\",\n  force: false,\n});\nconsole.log(\"Cooperative close requested.\");\n```\n  </Tab>\n</Tabs>",
-      "url": "/docs/quick-start/transfer-cwbtc",
-      "source": "docs/quick-start/transfer-cwbtc.mdx"
+      "url": "/docs/quick-start/transfer-udt",
+      "source": "docs/quick-start/transfer-udt.mdx"
     },
     {
       "id": "chunk-969",
-      "title": "Transfer cWBTC",
+      "title": "Transfer UDTs",
       "content": "<Callout type=\"info\" title=\"close_script\">\nGet `args` from `fnn-cli info` under `default_funding_lock_script.args`. The `fee_rate` (shannons/KW) is optional and defaults to `1000`. You can also use `--force` (CLI) or `\"force\": true` (RPC) to force-close a channel unilaterally, in which case `close_script` and `fee_rate` are ignored.\n</Callout>\n\n## Important Notes",
-      "url": "/docs/quick-start/transfer-cwbtc",
-      "source": "docs/quick-start/transfer-cwbtc.mdx"
+      "url": "/docs/quick-start/transfer-udt",
+      "source": "docs/quick-start/transfer-udt.mdx"
     },
     {
       "id": "chunk-970",
-      "title": "Transfer cWBTC",
+      "title": "Transfer UDTs",
       "content": "- **cWBTC amounts**: This Testnet cWBTC has 8 display decimals. CLI uses decimal base units and RPC/SDK examples use hex quantities: `100000000` = `\"0x5f5e100\"` = 1 cWBTC, while `2000000000` = `\"0x77359400\"` = 20 cWBTC.\n- **CKB and shannons**: CKB independently uses 8 decimal places (`1 CKB = 100000000 shannons`). The numeric multipliers happen to match, but cWBTC base units are not shannons.\n- **Invoice currency**: Use `\"Fibt\"` for testnet, rather than the token symbol\n- **auto_accept_amount**: This field is also expressed in raw UDT base units. The official Testnet public-node value is `1000000000` (`\"0x3b9aca00\"` over RPC), which represents 10 cWBTC. Setting it to decimal `20` would mean only 20 base units (`0.00000020 cWBTC`). Channels below the configured raw value require manual acceptance.\n- **Channel state format**: The `list_channels` response returns state as a nested object: `state.state_name` (e.g. `\"ChannelReady\"`) and `state.state_flags` (e.g. `[\"PublicChannel\"]`)",
-      "url": "/docs/quick-start/transfer-cwbtc",
-      "source": "docs/quick-start/transfer-cwbtc.mdx"
+      "url": "/docs/quick-start/transfer-udt",
+      "source": "docs/quick-start/transfer-udt.mdx"
     },
     {
       "id": "chunk-971",
-      "title": "Transfer cWBTC",
+      "title": "Transfer UDTs",
       "content": "## Next Steps\n\n- [Multi-hop Transfers](/docs/quick-start/multi-hop-transfer) — route a payment through public relay nodes\n- [Network Resources](/docs/quick-start/network-resources) — find public nodes, faucets, and explorers",
-      "url": "/docs/quick-start/transfer-cwbtc",
-      "source": "docs/quick-start/transfer-cwbtc.mdx"
+      "url": "/docs/quick-start/transfer-udt",
+      "source": "docs/quick-start/transfer-udt.mdx"
     },
     {
       "id": "chunk-972",
@@ -9339,5 +9339,5 @@
       "source": "pulse/issue_17.md"
     }
   ],
-  "generatedAt": "2026-12-07T09:18:53.674Z"
+  "generatedAt": "2026-12-07T09:47:58.322Z"
 }
