@@ -1,7 +1,7 @@
 ---
 title: fiber-checkout
 description: Community-maintained React components and hooks for Fiber invoice checkout flows
-date: 2026-08-05
+date: 2026-12-07
 dependencies:
   - name: fiber-checkout
     minVersion: "0.1.2"
@@ -307,13 +307,15 @@ multiple invoices.
 
 ## Assets and amount safety
 
-Version 0.1.2 includes these registry entries:
+Asset availability for the current Testnet examples:
 
 | Asset | Status in the package |
 | --- | --- |
 | CKB | Built in, 8 decimal places |
-| RUSD | Built-in testnet type script; verify it for the network you deploy |
+| cWBTC | Not built in; the v0.1.2 custom-asset limitation below applies |
 | SEAL | Declared but marked unsupported because its type script is unset |
+
+This site uses [cWBTC as an example for Testnet UDT transfers](/docs/quick-start/transfer-stablecoin). cWBTC is a UDT for experiments on Testnet. Stablecoin experiments are currently recommended on Testnet only.
 
 For CKB, `ckbToShannonHex(1)` returns `0x5f5e100`, or 100,000,000 shannons.
 For UDTs, calculate the integer using the token's verified decimal count and

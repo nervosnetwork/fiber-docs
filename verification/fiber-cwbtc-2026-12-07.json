@@ -1,0 +1,350 @@
+{
+  "date": "2026-12-07",
+  "requested_scope": [
+    "Pay with RUSD over Fiber: local cWBTC test variant",
+    "Transfer Stablecoins: CLI/RPC test with cWBTC"
+  ],
+  "network": "CKB public Testnet",
+  "fiber": "0.10.1",
+  "funding": "User claimed official Testnet CKB and cWBTC for isolated test identities. No real-value assets used.",
+  "token": {
+    "token": {
+      "symbol": "cWBTC",
+      "decimals": 8,
+      "type_script": {
+        "codeHash": "0x25c29dc317811a6f6f3985a7a9ebc4838bd388d19d0feeecf0bcd60f6c0975bb",
+        "hashType": "type",
+        "args": "0x9a1086531ed6dc69e0bd44cef5278e03faf3015b31aff60b08fb87663ce8507100000000"
+      },
+      "cell_dep": {
+        "outPoint": {
+          "txHash": "0xbf6fb538763efec2a70a6a3dcb7242787087e1030c4e7d86585bc63a9d337f5f",
+          "index": "0x0"
+        },
+        "depType": "code"
+      }
+    },
+    "amount_raw": "10000000000",
+    "amount_display": "100 cWBTC",
+    "address_cooldown_seconds": 86400,
+    "ip_cooldown_seconds": 3600,
+    "turnstile_required": false,
+    "turnstile_site_key": null
+  },
+  "native_flow": {
+    "invoice_rpc_status": {
+      "sender": "Success",
+      "recipient": "Paid",
+      "payment_hash": "0x9a94041f794d4a89cb90255fb23eae510b2834a4d0d65495c2b359c090f9c428"
+    },
+    "invoice_cli_status": {
+      "sender": "Success",
+      "recipient": "Paid",
+      "payment_hash": "0x24d428f3e5922840a1c4098d2bde6aa49d7feeff73af9508262114051ffb5c4c"
+    },
+    "funding_cwbtc": 20,
+    "funding_transaction": {
+      "block_hash": "0x1a42d2fcee82ab517c2b2cb85da423cc3e51b2d72fd65ed4cc99aa2220373b4f",
+      "block_number": "0x1639838",
+      "reason": null,
+      "status": "committed",
+      "tx_index": "0x3"
+    },
+    "funding_channel_capacity_ckb": 370,
+    "reserve_per_side_ckb": 185,
+    "channel_id": "0x51dea4a41143a2d1aefb6f4d6e27ed126a2d5ba76b1a709d2ed410ec13625e6e",
+    "rpc_balances_raw": {
+      "sender_before": 2000000000,
+      "sender_after": 1900000000,
+      "receiver_before": 0,
+      "receiver_after": 100000000
+    },
+    "cooperative_close_confirmed": true,
+    "close_transaction": "0x299312ac57f0b4334db1612c32042744dd14046f448a92cd4a42c459f316463a",
+    "remaining_cwbtc_forwarded_to_browser": 18,
+    "balances_after_second_payment": {
+      "sender_raw": 1800000000,
+      "receiver_raw": 200000000
+    },
+    "total_paid_cwbtc": 2
+  },
+  "browser_flow": {
+    "status": "passed",
+    "recipient": "ckt1qzda0cr08m85hc8jlnfp3zer7xulejywt49kt2rr0vthywaa50xwsqgpza6extj80mpkaaym3w4qza2lws04vrqa33h50",
+    "runtime": "real Chrome using local cWBTC variant of the documentation page",
+    "origin": "http://localhost:3036",
+    "funding_cwbtc": 18,
+    "funding_ckb_raw": 10018499999225,
+    "funding_transactions": [
+      "0x299312ac57f0b4334db1612c32042744dd14046f448a92cd4a42c459f316463a",
+      "0xd442fc16f2e3fdf9e34f2c2346e610338be80928db326dde645f2a981ddeb91b"
+    ],
+    "channel_funding_target_cwbtc": 10,
+    "payment_target_cwbtc": 1,
+    "package_versions": {
+      "@fiber-pay/sdk": "0.3.1",
+      "@nervosnetwork/fiber-js": "0.10.1",
+      "next": "16.4.1"
+    },
+    "connection_diagnostics": {
+      "initial_attempt": "WebSocket failed, peer absent after 8-second UI polling window; no channel transaction submitted.",
+      "bottle_websocket_upgrade": "HTTP 101 confirmed with Origin http://localhost:3036",
+      "bracer_websocket_upgrade": "HTTP 101 confirmed with Origin http://localhost:3036",
+      "raw_head_request_note": "HEAD returned HTTP 502; this is not the WebSocket Upgrade result.",
+      "retry_result": "Second attempt connected successfully, followed by real channel funding and payment."
+    },
+    "wasm_commit": "d9b6bbd 2026-11-14 (observed Chrome console)",
+    "browser_pubkey": "03660f3d025685a58c8297f3129916d2eb9b27e38ad371773594cf80e559de0a0b",
+    "peer_pubkey": "02b6d4e3ab86a2ca2fad6fae0ecb2e1e559e0b911939872a90abdda6d20302be71",
+    "public_peer_reported_version": "0.11.0-rc2",
+    "public_peer_minimum_cwbtc_channel": 10,
+    "payment_hash": "0x9403c5991bd5e732561d1d98ebc07405516dffd0d6fb99ca61c83f2da4358bff",
+    "payment_status": "Success",
+    "channel_local_cwbtc_before": 10,
+    "channel_remote_cwbtc_before": 0,
+    "channel_local_cwbtc_after": 9,
+    "channel_remote_cwbtc_after": 1,
+    "wallet_cwbtc_before_open": 18,
+    "wallet_cwbtc_after_open": 8,
+    "funding_transaction": "0x2e886da8b5fbd4795850d8b38d15bbbf8855e4ad6fe5f05c043b6c2e7b85d64c",
+    "funding_transaction_status": "committed",
+    "channel_announcement_verified_in_independent_native_node_graph": true,
+    "public_channel_announcement": {
+      "channel_outpoint": "0x2e886da8b5fbd4795850d8b38d15bbbf8855e4ad6fe5f05c043b6c2e7b85d64c00000000",
+      "node1": "02b6d4e3ab86a2ca2fad6fae0ecb2e1e559e0b911939872a90abdda6d20302be71",
+      "node2": "03660f3d025685a58c8297f3129916d2eb9b27e38ad371773594cf80e559de0a0b",
+      "created_timestamp": "0x1a24e57fe83",
+      "update_info_of_node1": {
+        "timestamp": "0x1a24e58826c",
+        "enabled": true,
+        "outbound_liquidity": null,
+        "tlc_expiry_delta": "0xdbba00",
+        "tlc_minimum_value": "0x0",
+        "fee_rate": "0x3e8"
+      },
+      "update_info_of_node2": null,
+      "capacity": "0x3b9aca00",
+      "chain_hash": "0x10639e0895502b5688a6be8cf69460d76541bfa4821629d86d62ba0aae3f9606",
+      "udt_type_script": {
+        "code_hash": "0x25c29dc317811a6f6f3985a7a9ebc4838bd388d19d0feeecf0bcd60f6c0975bb",
+        "hash_type": "type",
+        "args": "0x9a1086531ed6dc69e0bd44cef5278e03faf3015b31aff60b08fb87663ce8507100000000"
+      }
+    },
+    "cooperative_close_transaction": "0x2b32888e8d5942243542cb00b0298deb9db3c2a7bfdd9ed3bbc7780ebc9e2433",
+    "cooperative_close_status": {
+      "block_hash": "0x52a35e87d8e3b6e24acfb3c0a350ddba2dfd642c710accf11073fd5dcd360bc2",
+      "block_number": "0x16398f0",
+      "reason": null,
+      "status": "committed",
+      "tx_index": "0x4"
+    },
+    "closing_transaction_spends_the_recorded_funding_output": true,
+    "closing_outputs_cwbtc": [
+      9.0,
+      1.0
+    ],
+    "final_browser_onchain_cwbtc": 17,
+    "browser_session_stopped_by_client_side_navigation": true,
+    "ui_receipts": {
+      "ready": "running WALLET CWBTC 8 CHANNEL CHANNEL_READY PAYMENT Not sent 1 Start and fund the browser identity 99999.99998353 CKB · 8 cWBTC Faucet CKB may take up to 30s to confirm on-chain.",
+      "paid": "running WALLET CWBTC 8 CHANNEL CHANNEL_READY PAYMENT Success 1 Start and fund the browser identity 99999.99998353 CKB · 8 cWBTC Faucet CKB may take up to 30s to confirm on-chain.",
+      "closed": "running WALLET CWBTC 17 CHANNEL Not opened PAYMENT Success 1 Start and fund the browser identity 100184.99997578 CKB · 17 cWBTC Faucet CKB may take up to 30s to confirm on-chain."
+    }
+  },
+  "observations": [
+    "cWBTC has 8 decimals and 36-byte type args, with 185 CKB reserved per native endpoint in the tested standard V2 channel.",
+    "The cWBTC faucet specifies a 24-hour address cooldown and 1-hour IP cooldown; testing reuses issued tokens.",
+    "The runtime must explicitly whitelist cWBTC and configure its cell dependency. The pinned 0.10.1 release and SDK defaults contain RUSD.",
+    "The tutorials use cWBTC as a UDT for experiments on Testnet."
+  ],
+  "sources": [
+    "https://faucet-cwbtc.ckb.dev/guide.html",
+    "https://faucet-cwbtc.ckb.dev/api/info",
+    "https://github.com/nervosnetwork/fiber/releases/tag/v0.10.1"
+  ],
+  "status": "passed",
+  "completed_at": "2026-12-07T02:41:27.917647+00:00",
+  "base_commit": "a73b75dc24d95218bb49403c4df030f1ff9eab97",
+  "branch": "codex/cwbtc-tutorial-validation",
+  "publication_status": "Local validation branch only; no PR, push or site publication.",
+  "validation_boundaries": [
+    "Native CLI/RPC paths were exercised, including sender Success, recipient Paid, balance deltas and cooperative close. The CCC tab was not separately executed.",
+    "Real Chrome ran the WASM node, token balance lookup, public Bottle channel, keysend payment and cooperative close. First WSS connection failed; second succeeded.",
+    "Additional local UI controls exposed the full public payment hash and submitted a cooperative close for test cleanup.",
+    "Local site ran Next.js 16.4.1 with Node 24 and Webpack; existing Turbopack font compilation and Node 22 native SWC loading problems were not changed."
+  ],
+  "checks": {
+    "typescript": {
+      "command": "node node_modules/typescript/bin/tsc --noEmit",
+      "passed": true
+    },
+    "existing_regressions": {
+      "tests_passed": 125,
+      "tests_failed": 0
+    },
+    "whitespace": {
+      "command": "git diff --check",
+      "passed": true
+    }
+  },
+  "local_source_sha256": {
+    "components/tutorials/fiber-cwbtc-asset.ts": "7142cfb28a901f4c3f926c10060f085f14cfc56dcbb4e0f3ddc3f649c2c3738d",
+    "components/tutorials/fiber-routing-runtime.ts": "2e08e9ff64179ed00f34fe606294d7408701587d2e208469b85fd85b234d2d13",
+    "components/tutorials/fiber-rusd-payment.tsx": "c525ac2d7f73e309bf50d455c83883127a5efca6a9cd3a0b90ea4d113d28c9ac",
+    "content/docs/build/rusd-payment.mdx": "8c44b8d8e630a46db2b3cb58fe0f92b30c4bd86e48657da6c4c311e91c37942f"
+  },
+  "documentation_migration": {
+    "status": "implemented",
+    "date": "2026-12-07",
+    "scope": "Current documentation, tutorial runtime, standalone examples, download archives, source snapshots and generated documentation exports. Historical blog/Pulse articles and earlier verification receipts retain their original asset names.",
+    "stablecoin_guidance": "Stablecoin experiments are currently recommended on Testnet only.",
+    "asset_description": "cWBTC is a UDT for experiments on Testnet.",
+    "canonical_pages": [
+      "/docs/build/cwbtc-payment",
+      "/docs/quick-start/transfer-stablecoin"
+    ],
+    "legacy_permanent_redirects": {
+      "/docs/build/rusd-payment": "/docs/build/cwbtc-payment",
+      "/downloads/fiber-rusd-payment.zip": "/downloads/fiber-cwbtc-payment.zip"
+    },
+    "updated_documents": [
+      "content/docs/build/community-sdk/fiber-checkout.mdx",
+      "content/docs/build/cwbtc-payment.mdx",
+      "content/docs/faq/troubleshooting.mdx",
+      "content/docs/index.mdx",
+      "content/docs/operate/config-reference.mdx",
+      "content/docs/quick-start/basic-transfer.mdx",
+      "content/docs/quick-start/network-resources.mdx",
+      "content/docs/quick-start/run-a-node/index.mdx",
+      "content/docs/quick-start/transfer-stablecoin.mdx",
+      "content/docs/res/cheat-code.mdx"
+    ],
+    "checks": {
+      "typescript": {
+        "passed": true,
+        "projects": [
+          "site",
+          "examples/tutorials/cwbtc-payment",
+          "examples/tutorials/multi-hop-invoice"
+        ]
+      },
+      "regression_tests": {
+        "passed": true,
+        "tests": 129,
+        "includes": "u128 token precision, smallest unit, invalid amounts, exact token channel matching, and indexer pagination"
+      },
+      "site_build": {
+        "passed": true,
+        "command": "next build --webpack",
+        "node_version": "24.22.3",
+        "next_version": "16.4.1",
+        "note": "Existing framework security-upgrade reminder required an immediate retry; framework dependencies and default build settings were preserved.",
+        "base_commit": "6154381e08957e6dc768c8236c77c49297ed0051"
+      },
+      "standalone_download": {
+        "passed": true,
+        "steps": [
+          "unzip fiber-cwbtc-payment.zip into an isolated directory",
+          "npm install with npm 10.9.2",
+          "verify SDK resolves Fiber JS 0.10.1 through the dependency override",
+          "next build --webpack"
+        ],
+        "next_version": "16.2.6"
+      },
+      "source_and_archives": {
+        "passed": true,
+        "snapshots": [
+          "cwbtc-code.generated.json",
+          "multi-hop-code.generated.json"
+        ],
+        "archives": [
+          "fiber-cwbtc-payment.zip",
+          "fiber-multi-hop-invoice.zip"
+        ]
+      },
+      "native_whitelist_examples": {
+        "passed": true,
+        "yaml_blocks_checked": 3,
+        "auto_accept_raw": 1000000000
+      },
+      "http": [
+        {
+          "path": "/docs/build/rusd-payment",
+          "status": 308,
+          "location": "/docs/build/cwbtc-payment",
+          "passed": true
+        },
+        {
+          "path": "/downloads/fiber-rusd-payment.zip",
+          "status": 308,
+          "location": "/downloads/fiber-cwbtc-payment.zip",
+          "passed": true
+        },
+        {
+          "path": "/docs/build/cwbtc-payment",
+          "status": 200,
+          "passed": true
+        },
+        {
+          "path": "/docs/quick-start/transfer-stablecoin",
+          "status": 200,
+          "passed": true
+        },
+        {
+          "path": "/docs/quick-start/network-resources",
+          "status": 200,
+          "passed": true
+        },
+        {
+          "path": "/docs/build/interactive-tutorials",
+          "status": 200,
+          "passed": true
+        },
+        {
+          "path": "/docs",
+          "status": 200,
+          "passed": true
+        },
+        {
+          "path": "/downloads/fiber-cwbtc-payment.zip",
+          "status": 200,
+          "passed": true
+        },
+        {
+          "path": "/downloads/fiber-multi-hop-invoice.zip",
+          "status": 200,
+          "passed": true
+        },
+        {
+          "path": "/sitemap.xml",
+          "status": 200,
+          "passed": true
+        }
+      ],
+      "final_native_guide_copy": {
+        "passed": true,
+        "title": "Transfer Stablecoins",
+        "canonical_url": "/docs/quick-start/transfer-stablecoin",
+        "scope": "Frontmatter, navigation entry, incoming link labels and generated documentation exports."
+      }
+    },
+    "runtime_evidence_note": "Native and Chrome payment/close results above were captured before the documentation migration. Their original source hashes and labels are preserved; migration checks are listed separately here.",
+    "current_source_sha256": {
+      "components/tutorials/fiber-cwbtc-asset.ts": "0f4daf92fcfdb43de4977ef5ac807ac0e8100f959e382f9e693efc5c0e0658fa",
+      "components/tutorials/fiber-cwbtc-payment.tsx": "50869dd5fba3f3945facfa7c8aa76a2cf9f140ccef8fa4776733a64e5ff698a8",
+      "content/docs/build/cwbtc-payment.mdx": "c3a852877a11b3d77a12c12fc7f2c233fd9fdf51213b5737c15ca3276ecf6bbc",
+      "content/docs/quick-start/transfer-stablecoin.mdx": "acfcd392a5e2eb32481dc02942fce2f1184a9ab631ce8b850362340cc10a3620"
+    },
+    "native_guide_title": "Transfer Stablecoins",
+    "example_asset_note": "The native guide covers UDT transfers generally and uses Testnet cWBTC as one example. It explains the configuration needed to use another UDT.",
+    "native_original_url_retained": true
+  },
+  "pre_migration_findings": [
+    "两篇正文及互动页面需要改用 cWBTC 的 type script 和 cell dependency，并显式配置 UDT 白名单。",
+    "原生示例实测 20 cWBTC 开通道；公共 Bottle 广播最低为 10 cWBTC，浏览器实测使用 10 cWBTC。",
+    "cWBTC 有 8 位小数，1 cWBTC = 100000000 原始单位；36 字节 args 的实测标准 V2 通道每方预留 185 CKB。",
+    "cWBTC 在教程中作为可在测试网中实验的 UDT，标题和说明应使用这一表述。",
+    "互动教程目录、代码面板、示例源码和下载包仍需作为正式迁移的一部分同步更新；本次只验证两个主流程。"
+  ]
+}

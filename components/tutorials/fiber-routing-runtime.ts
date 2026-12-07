@@ -10,6 +10,7 @@ import type {
   Channel,
   FiberBrowserNode,
   NodeInfoResult,
+  UdtWhitelistEntry,
 } from '@fiber-pay/sdk/browser';
 
 export type PublicFiberPeer = {
@@ -174,6 +175,7 @@ export function useFiberRoutingNode(
     p2pListeningAddr: string;
     rpcListeningAddr: string;
   },
+  udtWhitelist?: UdtWhitelistEntry[],
 ) {
   const nodeRef = useRef<FiberBrowserNode | null>(null);
   const nodeSessionRef = useRef<ReturnType<typeof createBrowserNodeSession> | null>(null);
@@ -235,7 +237,7 @@ export function useFiberRoutingNode(
             profile.ckbKey,
             profile.identifier,
           ),
-          nodeConfig: { bootnodes: [], logLevel: 'info', ...transport },
+          nodeConfig: { bootnodes: [], logLevel: 'info', ...transport, ...(udtWhitelist ? { udtWhitelist } : {}) },
         });
         node.on('stateChange', setNodeState);
         node.on('error', (nodeError) => setError(nodeError.message));
@@ -277,7 +279,7 @@ export function useFiberRoutingNode(
     } finally {
       setBusy('');
     }
-  }, [busy, profileKey, transport?.p2pListeningAddr, transport?.rpcListeningAddr]);
+  }, [busy, profileKey, transport?.p2pListeningAddr, transport?.rpcListeningAddr, udtWhitelist]);
 
   const connect = useCallback(
     async (peer: PublicFiberPeer) => {

@@ -47,7 +47,7 @@ const config = {
         '/docs/build/hold-invoice',
         '/docs/build/encrypted-data-payment',
         '/docs/build/verified-result-payment',
-        '/docs/build/rusd-payment',
+        '/docs/build/cwbtc-payment',
         '/docs/build/close-channel',
       ].map((source) => ({
         source,
@@ -60,6 +60,8 @@ const config = {
   },
   async redirects() {
     return [
+      { source: '/docs/build/rusd-payment', destination: '/docs/build/cwbtc-payment', permanent: true },
+      { source: '/downloads/fiber-rusd-payment.zip', destination: '/downloads/fiber-cwbtc-payment.zip', permanent: true },
       { source: "/:path*", has: [{ type: "host", value: "fiber.world" }], destination: "https://www.fiber.world/:path*", permanent: true },
       {"source": "/docs/api-reference/channel", "destination": "/docs/api-reference/channels/channel", "permanent": true},
       {"source": "/docs/api-reference/payment", "destination": "/docs/api-reference/payments/payment", "permanent": true},

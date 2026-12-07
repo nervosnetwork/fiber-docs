@@ -150,15 +150,15 @@ export const liveTutorials: Tutorial[] = [
     href: '/docs/build/encrypted-data-payment',
   },
   {
-    id: 'rusd-payment',
+    id: 'cwbtc-payment',
     level: 'Hard',
     mode: 'Testnet',
     duration: '~25 min',
-    title: 'Pay with RUSD over Fiber',
-    shortTitle: 'Pay with RUSD',
+    title: 'Pay with cWBTC over Fiber',
+    shortTitle: 'Pay with cWBTC',
     description:
-      'Fund a Testnet RUSD channel, inspect token liquidity, and send a stablecoin payment.',
-    tags: ['UDT funding', 'Token liquidity', 'Stablecoin payment'],
-    href: '/docs/build/rusd-payment',
+      'Fund a Testnet cWBTC channel, inspect token liquidity, and send a Testnet token payment.',
+    tags: ['UDT funding', 'Token liquidity', 'Testnet token payment'],
+    href: '/docs/build/cwbtc-payment',
   },
 ];

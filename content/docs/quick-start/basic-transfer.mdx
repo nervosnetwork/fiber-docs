@@ -1,7 +1,7 @@
 ---
 title: Basic Transfer Example
 description: Learn how to set up and execute transfers between two nodes
-date: 2026-11-16
+date: 2026-12-07
 dependencies:
   - name: Fiber Node
     minVersion: "0.10.1"
@@ -164,16 +164,16 @@ rpc:
 ckb:
   rpc_url: "https://testnet.ckbapp.dev/"
   udt_whitelist:
-    - name: RUSD
+    - name: cWBTC
       script:
-        code_hash: 0x1142755a044bf2ee358cba9f2da187ce928c91cd4dc8692ded0337efa677d21a
+        code_hash: 0x25c29dc317811a6f6f3985a7a9ebc4838bd388d19d0feeecf0bcd60f6c0975bb
         hash_type: type
-        args: 0x878fcc6f1f08d48e87bb1c3b3d5083f23f8a39c5d5c764f253b55b998526439b
+        args: "^0x9a1086531ed6dc69e0bd44cef5278e03faf3015b31aff60b08fb87663ce8507100000000$"
       cell_deps:
         - type_id:
             code_hash: 0x00000000000000000000000000000000000000000000000000545950455f4944
             hash_type: type
-            args: 0x97d30b723c0b2c66e9cb8d4d0df4ab5d7222cbb00d4a9a2055ce2e5d7f0d8b0f
+            args: 0x44ec8b96663e06cc94c8c468a4d46d7d9af69eaf418f6390c9f11bb763dda0ae
       auto_accept_amount: 1000000000
 services:
   - fiber
@@ -492,5 +492,5 @@ Get the complete `close_script` from `fnn-cli info` under `default_funding_lock_
 
 ## Next Steps
 
-- [Transfer Stablecoins](/docs/quick-start/transfer-stablecoin) — open a RUSD channel and make a direct stablecoin payment
+- [Transfer Stablecoins](/docs/quick-start/transfer-stablecoin) — open a UDT channel and make a direct Testnet token payment, using cWBTC as an example
 - [Network Resources](/docs/quick-start/network-resources) — public nodes, faucets, explorers, and more

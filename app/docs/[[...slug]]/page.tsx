@@ -16,7 +16,7 @@ import { FiberMultiHopInvoiceTutorial } from "@/components/tutorials/fiber-multi
 import { FiberUnidirectionalChannelTutorial } from "@/components/tutorials/fiber-unidirectional-channel";
 import { FiberHoldInvoiceTutorial, FiberVerifiedResultPaymentTutorial } from "@/components/tutorials/fiber-hold-invoice";
 import { FiberEncryptedDataPaymentTutorial } from "@/components/tutorials/fiber-encrypted-data-payment";
-import { FiberRusdPaymentTutorial } from "@/components/tutorials/fiber-rusd-payment";
+import { FiberCwbtcPaymentTutorial } from "@/components/tutorials/fiber-cwbtc-payment";
 import { FiberCloseChannelTutorial } from "@/components/tutorials/fiber-close-channel";
 
 export default async function Page(props: {
@@ -111,8 +111,8 @@ export default async function Page(props: {
     return <><script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }} /><FiberVerifiedResultPaymentTutorial /></>;
   }
 
-  if (slug === "build/rusd-payment") {
-    return <><script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }} /><FiberRusdPaymentTutorial /></>;
+  if (slug === "build/cwbtc-payment") {
+    return <><script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }} /><FiberCwbtcPaymentTutorial /></>;
   }
 
   if (slug === "build/close-channel") {
