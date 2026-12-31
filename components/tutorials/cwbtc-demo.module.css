@@ -1,0 +1,40 @@
+.faucets {
+  flex-wrap: wrap;
+  max-width: 200px;
+  justify-content: flex-end;
+}
+
+.pending,
+.results {
+  padding: 14px 18px;
+  color: #bcbcbc;
+  font: 500 12px/1.6 var(--font-inter, sans-serif);
+  overflow-wrap: anywhere;
+}
+
+.pending {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.results:empty {
+  display: none;
+}
+
+.results pre {
+  max-width: 100%;
+  white-space: pre-wrap;
+}
+
+.quiz {
+  --lesson-accent: #eee;
+}
+
+@media (max-width: 640px) {
+  .faucets {
+    max-width: none;
+    justify-content: flex-start;
+  }
+}

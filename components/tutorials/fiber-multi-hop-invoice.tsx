@@ -1,13 +1,20 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState } from 'react';
-import Image from 'next/image';
-import type { CkbInvoiceStatus } from '@fiber-pay/sdk/browser';
+import { useCallback, useEffect, useId, useRef, useState } from 'react';
+import type { Channel, CkbInvoiceStatus } from '@fiber-pay/sdk/browser';
+import { Callout } from 'fumadocs-ui/components/callout';
+import type { RoutingCodeFile } from './routing-tutorial-frame';
 import {
-  type RoutingCodeFile,
-  type RoutingCodeFocus,
-  RoutingTutorialFrame,
-} from './routing-tutorial-frame';
+  BottleChannelIntro,
+  ChannelFundingBreakdown,
+  ChannelOpeningGuide,
+  NodeFundingInstructions,
+  channelAmount,
+  bottleSpendable,
+  nodeSpendable,
+} from './bottle-channel-setup';
+import { liveTutorials } from './tutorial-registry';
+import { CopyIconButton } from './copy-icon-button';
 import {
   bottlePeer,
   ckbToHex,
@@ -17,189 +24,50 @@ import {
   shorten,
   useFiberRoutingNode,
 } from './fiber-routing-runtime';
-import { channelOpeningProgress, channelStateLabel, isMultiHopChannelReady as isReadyState, multiHopStep, multiHopPaymentOutcome, paymentFailureMessage, paymentErrorDetail, invoiceAmountError, maximumInvoiceAmount, availableChannelBalance } from './multi-hop-progress';
-import { participantStatusLabel } from '../../examples/tutorials/verified-result-payment/lib/job';
-import { ExplainedTerm } from './explained-term';
+import { type ChannelProgressStage, isChannelReady } from './fiber-tutorial-utils';
+import {
+  availableChannelBalance,
+  invoiceAmountError,
+  maximumInvoiceAmount,
+  multiHopPaymentOutcome,
+  paymentErrorDetail,
+  paymentFailureMessage,
+} from './multi-hop-progress';
 import { createForwardPayment, type ForwardPayment } from './multi-hop-payment';
-import { CopyValue } from './multi-hop-copy-value';
 import { RestoreLiquidityPanel } from './multi-hop-restore-panel';
+import {
+  defaultSenderKey,
+  detectMultiHopProfiles,
+  receiverChoiceKey,
+  receiverKey,
+  senderChoiceKey,
+} from './multi-hop-setup';
+import {
+  ChannelLiquidity,
+  LessonCode,
+  LessonShell,
+  LiveRpcInspector,
+  OpenChannelCard,
+  ResultHeading,
+  ResultValue,
+  SetupNodeCard,
+} from './lesson-kit';
 import styles from './fiber-wasm-quickstart.module.css';
-import tutorialSource from './multi-hop-code.generated.json';
-import { detectMultiHopProfiles, defaultSenderKey, receiverKey, senderChoiceKey, receiverChoiceKey, profileSetupLabel, type NodeProfileChoice } from './multi-hop-setup';
+import lesson from './encrypted-data-lesson.module.css';
+import multiHop from './multi-hop-lesson.module.css';
 
-const channelAmount = '500';
-const steps = ['Set up', 'Create invoice', 'Pay invoice', 'Outcome'];
+const tutorialIndex = liveTutorials.findIndex((tutorial) => tutorial.id === 'multi-hop-invoice');
+const maxRoutingFeeHex = '0x5f5e100'; // 1 CKB in shannons
 
-type ChannelProgressStage =
-  | 'idle'
-  | 'connecting'
-  | 'submitting'
-  | 'confirming'
-  | 'ready'
-  | 'error';
-
-// Source snapshot displayed by the article’s code panel.
-const codeFiles: RoutingCodeFile[] = tutorialSource.codeFiles;
-const sectionCode: Record<string, RoutingCodeFocus> = tutorialSource.sectionCode;
-
-function sourceReference(section: string) {
-  const focus = sectionCode[section];
-  const file = codeFiles.find((file) => file.id === focus.file)!;
-  return `${file.label} · lines ${focus.start}–${focus.end}`;
-}
-
-function progressFromChannelState(state: string): ChannelProgressStage {
-  const normalized = state.replace(/[^a-z0-9]/gi, '').toLowerCase();
-  if (normalized === 'channelready') return 'ready';
-  if (normalized === 'awaitingchannelready') return 'confirming';
-  return 'submitting';
-}
-
-function ChannelLiquidity({ left, right, leftAmount, rightAmount, leftDirection, rightDirection }: {
-  left: string;
-  right: string;
-  leftAmount: bigint | undefined;
-  rightAmount: bigint | undefined;
-  leftDirection: string;
-  rightDirection: string;
-}) {
-  const known = leftAmount !== undefined && rightAmount !== undefined;
-  const total = (leftAmount ?? 0n) + (rightAmount ?? 0n);
-  const share = known && total > 0n ? Number(leftAmount * 10_000n / total) / 100 : 0;
-  return (
-    <div className={styles.multiHopLiquidityChannel} role="group" aria-label={`${left}-${right} channel liquidity`}>
-      <div className={styles.multiHopLiquidityTrack} aria-hidden="true">
-        <b>{left}</b>
-        <div className={styles.multiHopLiquidityBar} data-known={known}>
-          <span style={{ width: `${share}%` }} />
-        </div>
-        <b>{right}</b>
-      </div>
-      <div className={styles.multiHopLiquidityLabels}>
-        <div data-empty={leftAmount === 0n}><span>{leftDirection}</span><strong>{hexToCkb(leftAmount)} CKB</strong></div>
-        <div><span>{rightDirection}</span><strong>{hexToCkb(rightAmount)} CKB</strong></div>
-      </div>
-    </div>
-  );
-}
-
-
-function NodeSetup({
-  number, title, profile, runtime, channelState, channelExists, progressStage,
-  expanded, locked, onToggle, onConnectAndOpen,
-}: {
-  number: string;
-  title: string;
-  profile: NodeProfileChoice | null;
-  runtime: ReturnType<typeof useFiberRoutingNode>;
-  channelState: string;
-  channelExists: boolean;
-  progressStage: ChannelProgressStage;
-  expanded: boolean;
-  locked: boolean;
-  onToggle: () => void;
-  onConnectAndOpen: () => Promise<void>;
-}) {
-  const [openingRequested, setOpeningRequested] = useState(false);
-  const hasFunding = (runtime.balance ?? 0n) > BigInt(ckbToHex(channelAmount));
-  const channelReady = isReadyState(channelState);
-  const lifecycle = channelOpeningProgress(channelExists ? channelState : undefined);
-  const pending = ['connecting', 'submitting', 'confirming'].includes(progressStage);
-  const inAnotherTab = runtime.error.includes('another tutorial tab');
-  const status = inAnotherTab ? 'In use in another tab' : channelExists ? channelStateLabel(channelState)
-    : progressStage === 'error' ? 'Try again'
-    : pending ? 'Waiting for channel state'
-    : runtime.busy === 'start' ? 'Starting node…'
-    : runtime.nodeInfo ? 'Node running' : 'Waiting for nodes';
-  const tone = inAnotherTab ? 'error' : channelReady || (runtime.nodeInfo && !pending && progressStage !== 'error')
-    ? 'success' : pending || runtime.busy === 'start' ? 'waiting' : 'idle';
-  const channelRequirement = !runtime.nodeInfo ? 'Prepare the browser node first.'
-    : !runtime.address ? 'Wait for the funding address.'
-    : channelReady ? null
-    : pending || channelExists ? 'Wait for CHANNEL_READY before paying.'
-    : !hasFunding ? 'Add more Testnet CKB to cover the separate channel funding transaction fee.'
-    : runtime.busy ? 'Wait for the current action to finish.' : null;
-  const channelAction = (
-    <button
-      className={`${styles.channelButton} ${styles.demoAction} ${hasFunding && !channelExists && !pending ? styles.demoPrimaryAction : ''}`}
-      disabled={!runtime.nodeInfo || !runtime.address || channelExists || pending || !hasFunding || Boolean(runtime.busy)}
-      onClick={() => {
-        setOpeningRequested(true);
-        void onConnectAndOpen();
-      }}
-      type="button"
-    >
-      {channelReady ? 'CHANNEL_READY' : 'Open channel'}
-    </button>
-  );
-
-  return (
-    <section className={styles.verifiedSetupDisclosure} data-expanded={expanded}>
-      <button
-        aria-controls={`multi-hop-node-${number}`}
-        aria-expanded={expanded}
-        className={styles.verifiedSetupDisclosureHeader}
-        disabled={locked}
-        onClick={onToggle}
-        type="button"
-      >
-        <span className={styles.verifiedSetupDisclosureNumber}>{number}</span>
-        <span className={styles.verifiedSetupDisclosureTitle}>
-          <strong>{title}</strong>
-          <small>{profile ? profileSetupLabel(profile, Boolean(runtime.nodeInfo)) : 'Checking saved profile…'}
-            {runtime.nodeInfo ? channelReady ? ' · Channel is ready.' : channelExists ? ' · Channel opening; wait for confirmation.' : hasFunding ? ' · Funded; open a channel with Bottle.' : ' · Fund this node, then open a channel.' : profile?.saved ? ' · Start to check its funding and channel liquidity.' : ' · A separate identity will be created when you start.'}</small>
-        </span>
-        <span className={styles.verifiedSetupDisclosureStatus} data-tone={tone}>
-          <i className={`${styles.statusDot} ${tone === 'success' ? styles.statusSuccess : tone === 'waiting' ? styles.statusWaiting : tone === 'error' ? styles.statusError : styles.statusIdle}`} />
-          <b>{status}</b>
-        </span>
-        <i aria-hidden="true" className={styles.verifiedSetupChevron} />
-      </button>
-      {expanded && <div className={styles.verifiedSetupDisclosureBody} id={`multi-hop-node-${number}`}>
-        <div className={styles.verifiedSetupTask}>
-          <div className={styles.paymentFlowBody}>
-            <strong>Fund the Testnet address</strong>
-            {number === "3" && <span>C needs on-chain CKB to open its channel. Receiving payments also requires liquidity on Bottle’s side of that channel.</span>}
-            <div className={styles.addressLine}>
-              <code title={runtime.address}>{shorten(runtime.address)}</code>
-              <CopyValue value={runtime.address} label="Copy address" iconOnly />
-            </div>
-            <span>On-chain balance: <b>{hexToCkb(runtime.balance)} CKB</b>. Fund this address with more than 500 Testnet CKB. Opening the channel uses 500 CKB plus a separate on-chain transaction fee.</span><span>Faucet CKB may take up to 30s to confirm on-chain.</span>
-          </div>
-          <div className={styles.fundingActions}>
-            <a className={`${styles.faucetButton} ${styles.demoAction} ${!hasFunding ? styles.demoPrimaryAction : ''}`} href="https://faucet.nervos.org" rel="noreferrer" target="_blank">Get CKB ↗</a>
-            <button className={`${styles.refreshButton} ${styles.demoAction}`} disabled={Boolean(runtime.busy)} onClick={() => void runtime.run('refresh', () => runtime.refresh())} type="button">Refresh</button>
-          </div>
-        </div>
-        <div className={styles.verifiedSetupTask}>
-          <div className={styles.paymentFlowBody}>
-            <strong>Open a{' '}<ExplainedTerm explanation="This tutorial uses 500 CKB to open a channel with the public peer. Keep extra Testnet CKB available for the transaction fee." id={`multi-hop-channel-minimum-${number}`}>500 CKB</ExplainedTerm>{' '}channel</strong>
-            <label>
-              <input aria-label={`${title} channel funding amount in CKB`} disabled readOnly value={channelAmount} />
-              <span>CKB</span>
-            </label>
-          </div>
-          {channelRequirement ? <ExplainedTerm ariaLabel="Open channel" className={styles.disabledActionHint} explanation={channelRequirement} id={`multi-hop-channel-requirement-${number}`}>{channelAction}</ExplainedTerm> : channelAction}
-        </div>
-        {openingRequested && <div className={`${styles.channelTimeline} ${styles.multiHopLifecycle}`}>
-          <span>Opening Channel <small>(This may take up to 1 min)</small></span>
-          <div>
-            {lifecycle.map(({ state, status }, index) => <span aria-current={status === 'current' ? 'step' : undefined} aria-label={`${state}: ${status}`} data-state={status} key={state}>{index > 0 && <i aria-hidden="true">→</i>}<b>{status === 'complete' && <i aria-hidden="true">✓ </i>}{state}</b></span>)}
-          </div>
-        </div>}
-      </div>}
-      {runtime.error && <div role="alert" className={styles.nodeChannelError}>{runtime.error}</div>}
-    </section>
-  );
-}
-
-export function FiberMultiHopInvoiceTutorial() {
+export function FiberMultiHopInvoiceTutorial({ codeFiles }: { codeFiles: RoutingCodeFile[] }) {
+  const invoiceAmountInputId = useId();
   const [profiles, setProfiles] = useState<ReturnType<typeof detectMultiHopProfiles> | null>(null);
-  const [freshStartRequested, setFreshStartRequested] = useState(false);
   const selectionEdited = useRef(false);
-  const preparingRef = useRef(false);
   const sender = useFiberRoutingNode(profiles?.sender.key ?? defaultSenderKey);
   const receiver = useFiberRoutingNode(profiles?.receiver.key ?? receiverKey);
+
+  const [senderStage, setSenderStage] = useState<ChannelProgressStage>('idle');
+  const [receiverStage, setReceiverStage] = useState<ChannelProgressStage>('idle');
   const [amount, setAmount] = useState('1');
   const [restoreBlocked, setRestoreBlocked] = useState(true);
   const [generatedInvoice, setGeneratedInvoice] = useState('');
@@ -208,257 +76,135 @@ export function FiberMultiHopInvoiceTutorial() {
   const [paymentFee, setPaymentFee] = useState<`0x${string}` | undefined>();
   const [paymentStatus, setPaymentStatus] = useState('Not sent');
   const [route, setRoute] = useState<string[]>([]);
-  const [events, setEvents] = useState<string[]>([]);
-  const [preparingNodes, setPreparingNodes] = useState(false);
-  const [expandedRole, setExpandedRole] = useState<'sender' | 'receiver' | null>(null);
-  const [reviewStep, setReviewStep] = useState<number | null>(null);
   const [invoiceAmount, setInvoiceAmount] = useState('1');
   const [paymentSubmitted, setPaymentSubmitted] = useState(false);
   const [paymentError, setPaymentError] = useState('');
   const [paymentErrorDetails, setPaymentErrorDetails] = useState('');
-  const [mobileEventsExpanded, setMobileEventsExpanded] = useState(false);
-  const [senderChannelProgress, setSenderChannelProgress] =
-    useState<ChannelProgressStage>('idle');
-  const [receiverChannelProgress, setReceiverChannelProgress] =
-    useState<ChannelProgressStage>('idle');
+  const [liquidityBeforePayment, setLiquidityBeforePayment] = useState<{ sender: Channel; receiver: Channel } | null>(null);
   const forwardPayment = useRef<ReturnType<typeof createForwardPayment> | null>(null);
   const [paymentRecoveryReady, setPaymentRecoveryReady] = useState(false);
   const [paymentRecoveryError, setPaymentRecoveryError] = useState('');
   const [paymentRecovered, setPaymentRecovered] = useState(false);
+  const [checkingStatus, setCheckingStatus] = useState(false);
+  const [restoringBoth, setRestoringBoth] = useState(false);
+  const [invoiceRpcSnapshot, setInvoiceRpcSnapshot] = useState<{
+    request: Record<string, unknown>;
+    response: unknown;
+  } | null>(null);
   const paymentAttempting = useRef(false);
-  const stageRef = useRef<HTMLElement | null>(null);
-  const previousStep = useRef(0);
-
-  const senderChannel = findReusableChannel(
-    sender.channels,
-    bottlePeer.pubkey,
-  );
-  const receiverChannel = findReusableChannel(
-    receiver.channels,
-    bottlePeer.pubkey,
-  );
-  const senderReady = Boolean(
-    senderChannel && isReadyState(senderChannel.state.state_name),
-  );
-  const receiverReady = Boolean(
-    receiverChannel && isReadyState(receiverChannel.state.state_name),
-  );
-  const nodesPrepared = Boolean(sender.nodeInfo && receiver.nodeInfo);
-  const currentStep = multiHopStep({
-    setupReady: senderReady && receiverReady,
-    hasInvoice: Boolean(generatedInvoice),
-    paymentStatus,
-    invoiceStatus,
-    paymentSubmitted,
-  });
-  const displayedStep = reviewStep !== null && reviewStep < currentStep ? reviewStep : currentStep;
-  const reviewing = displayedStep < currentStep;
-  const paymentOutcome = multiHopPaymentOutcome(paymentStatus, invoiceStatus);
-  const paymentComplete = paymentOutcome === 'success';
-  const rawPaymentError = paymentErrorDetails || (paymentSubmitted ? sender.error : '');
-  const paymentPending = paymentSubmitted && paymentOutcome === 'pending';
-  const invoiceExpired = invoiceStatus === 'Expired' || invoiceStatus === 'Cancelled';
-  const invoiceStatusTone = invoiceStatus === 'Paid' ? styles.statusSuccess
-    : invoiceExpired ? styles.statusError
-    : invoiceStatus === 'Open' || invoiceStatus === 'Received' ? styles.statusWaiting
-    : styles.statusIdle;
-  const senderAvailable = availableChannelBalance(senderChannel?.local_balance, senderChannel?.offered_tlc_balance);
-  const bottleSenderAvailable = availableChannelBalance(senderChannel?.remote_balance, senderChannel?.received_tlc_balance);
-  // C's remote balance belongs to Bottle, which forwards the payment to C.
-  const receiverAvailable = availableChannelBalance(receiverChannel?.remote_balance, receiverChannel?.received_tlc_balance);
-  const receiverLocalAvailable = availableChannelBalance(receiverChannel?.local_balance, receiverChannel?.offered_tlc_balance);
-  const maximumInvoice = maximumInvoiceAmount(senderAvailable, receiverAvailable);
-  const amountError = invoiceAmountError(amount, senderAvailable, receiverAvailable);
-  const amountValid = !amountError;
-
-  useEffect(() => {
-    if (previousStep.current === displayedStep) return;
-    previousStep.current = displayedStep;
-    stageRef.current?.focus({ preventScroll: true });
-    if ((stageRef.current?.getBoundingClientRect().top ?? 0) < 80) {
-      stageRef.current?.scrollIntoView({ block: 'start' });
-    }
-  }, [displayedStep]);
-
-  useEffect(() => {
-    if (!nodesPrepared) return;
-    setExpandedRole(senderReady ? receiverReady ? null : 'receiver' : 'sender');
-  }, [nodesPrepared, senderReady, receiverReady]);
+  const [liquidityAnswer, setLiquidityAnswer] = useState('');
+  const [liquidityChecked, setLiquidityChecked] = useState(false);
 
   useEffect(() => {
     const inspect = () => {
-      if (sender.nodeInfo || preparingRef.current || selectionEdited.current) return;
-      const detected = detectMultiHopProfiles(window.localStorage);
-      setProfiles(detected);
+      if (sender.nodeInfo || receiver.nodeInfo || selectionEdited.current) return;
+      setProfiles(detectMultiHopProfiles(window.localStorage));
     };
     inspect();
     window.addEventListener('storage', inspect);
     return () => window.removeEventListener('storage', inspect);
-  }, [sender.nodeInfo]);
+  }, [sender.nodeInfo, receiver.nodeInfo]);
 
-  const startFreshNodes = () => {
-    if (!profiles || preparingRef.current || sender.nodeInfo || receiver.nodeInfo) return;
+  const startSender = () => {
+    if (!profiles) return;
+    try { window.localStorage.setItem(senderChoiceKey, profiles.sender.key); } catch { /* Storage optional. */ }
+    void sender.start();
+  };
+
+  const startReceiver = () => {
+    if (!profiles) return;
+    try { window.localStorage.setItem(receiverChoiceKey, profiles.receiver.key); } catch { /* Storage optional. */ }
+    void receiver.start();
+  };
+
+  const restoreBothNodes = async () => {
+    if (!profiles || restoringBoth || sender.busy || receiver.busy) return;
+    setRestoringBoth(true);
+    try {
+      try {
+        window.localStorage.setItem(senderChoiceKey, profiles.sender.key);
+        window.localStorage.setItem(receiverChoiceKey, profiles.receiver.key);
+      } catch { /* Storage optional. */ }
+      if (!sender.nodeInfo) {
+        await sender.start();
+      }
+      if (sender.nodeRef.current?.isRunning && !receiver.nodeInfo) {
+        await receiver.start();
+      }
+    } finally {
+      setRestoringBoth(false);
+    }
+  };
+
+  const useFreshProfiles = () => {
+    if (!profiles || sender.nodeInfo || receiver.nodeInfo || sender.busy || receiver.busy) return;
     selectionEdited.current = true;
     sender.setError('');
     receiver.setError('');
     const id = crypto.randomUUID();
+    const nextSenderKey = `${defaultSenderKey}:fresh:${id}`;
+    const nextReceiverKey = `${receiverKey}:fresh:${id}`;
+    try {
+      window.localStorage.setItem(senderChoiceKey, nextSenderKey);
+      window.localStorage.setItem(receiverChoiceKey, nextReceiverKey);
+    } catch { /* Storage optional. */ }
     setProfiles({
-      sender: { key: `${defaultSenderKey}:fresh:${id}`, saved: false, source: 'new' },
-      receiver: { key: `${receiverKey}:fresh:${id}`, saved: false, source: 'new' },
+      sender: { key: nextSenderKey, saved: false, source: 'new' },
+      receiver: { key: nextReceiverKey, saved: false, source: 'new' },
     });
-    setFreshStartRequested(true);
   };
 
-  const prepareNodes = async () => {
-    if (!profiles || preparingRef.current) return;
-    preparingRef.current = true;
-    setPreparingNodes(true);
-    try {
-      window.localStorage.setItem(senderChoiceKey, profiles.sender.key);
-      window.localStorage.setItem(receiverChoiceKey, profiles.receiver.key);
-      await sender.start();
-      if (!sender.nodeRef.current?.isRunning) return;
-      await receiver.start();
-    } catch (error) {
-      sender.setError(error instanceof Error ? error.message : 'Unable to prepare the browser nodes.');
-    } finally {
-      preparingRef.current = false;
-      setPreparingNodes(false);
-    }
-  };
+  const senderChannel = findReusableChannel(sender.channels, bottlePeer.pubkey);
+  const receiverChannel = findReusableChannel(receiver.channels, bottlePeer.pubkey);
+  const senderReady = isChannelReady(senderChannel);
+  const receiverReady = isChannelReady(receiverChannel);
+  const senderConnected = sender.peers.some((pubkey) => samePubkey(pubkey, bottlePeer.pubkey));
+  const receiverConnected = receiver.peers.some((pubkey) => samePubkey(pubkey, bottlePeer.pubkey));
+  const routeReady = senderReady && receiverReady && senderConnected && receiverConnected;
 
-  // Start after the new profile keys have reached both runtime hooks.
+  const paymentOutcome = multiHopPaymentOutcome(paymentStatus, invoiceStatus);
+  const paymentComplete = paymentOutcome === 'success';
+  const paymentPending = paymentSubmitted && paymentOutcome === 'pending';
+  const paymentFailed = paymentOutcome === 'failed';
+  const invoiceExpired = invoiceStatus === 'Expired' || invoiceStatus === 'Cancelled';
+  const rawPaymentError = paymentErrorDetails || (paymentSubmitted ? sender.error : '');
+
+  const { refreshChannels: refreshSenderChannels } = sender;
+  const { refreshChannels: refreshReceiverChannels } = receiver;
   useEffect(() => {
-    if (!freshStartRequested) return;
-    setFreshStartRequested(false);
-    void prepareNodes();
-  }, [freshStartRequested, prepareNodes]);
+    if (!paymentComplete && paymentStatus !== 'Success') return;
+    void Promise.allSettled([refreshSenderChannels(), refreshReceiverChannels()]);
+  }, [paymentComplete, paymentStatus, refreshSenderChannels, refreshReceiverChannels]);
 
-  useEffect(() => {
-    if (senderChannel) {
-      setSenderChannelProgress(
-        progressFromChannelState(senderChannel.state.state_name),
-      );
-    }
-  }, [senderChannel, senderReady]);
-
-  useEffect(() => {
-    if (receiverChannel) {
-      setReceiverChannelProgress(
-        progressFromChannelState(receiverChannel.state.state_name),
-      );
-    }
-  }, [receiverChannel, receiverReady]);
-
-  const addEvent = useCallback((message: string) => {
-    setEvents((current) => [...current.slice(-8), message]);
-  }, []);
-
-  const openChannel = useCallback(
-    async (
-      runtime: ReturnType<typeof useFiberRoutingNode>,
-      pubkey: `0x${string}`,
-      label: string,
-    ) => {
-      const node = runtime.nodeRef.current;
-      if (!node) return false;
-      const latestChannels = (await node.listChannels()).channels;
-      const existing = findReusableChannel(latestChannels, pubkey);
-      if (existing) {
-        addEvent(
-          `${label} restored · ${channelStateLabel(existing.state.state_name)}`,
-        );
-        await runtime.refresh();
-        return progressFromChannelState(existing.state.state_name);
-      }
-
-      if ((runtime.balance ?? 0n) <= BigInt(ckbToHex(channelAmount))) {
-        throw new Error('Add more Testnet CKB to cover the separate channel funding transaction fee.');
-      }
-
-      const result = await runtime.run('open channel', (node) =>
-        node.openChannel({
-          pubkey,
-          funding_amount: ckbToHex(channelAmount),
-          public: true,
-        }),
-      );
-      if (!result) return null;
-      addEvent(`${label} submitted · ${shorten(result.temporary_channel_id)}`);
-      await runtime.refresh();
-      return 'confirming' as const;
-    },
-    [addEvent],
+  const senderAvailable = availableChannelBalance(senderChannel?.local_balance, senderChannel?.offered_tlc_balance);
+  const receiverAvailable = availableChannelBalance(receiverChannel?.remote_balance, receiverChannel?.received_tlc_balance);
+  const maximumInvoice = maximumInvoiceAmount(senderAvailable, receiverAvailable);
+  const amountError = routeReady ? invoiceAmountError(amount, senderAvailable, receiverAvailable) : '';
+  const waitingForLiquidity = maximumInvoice === undefined;
+  const amountValid = routeReady && !amountError;
+  const parsedAmountShannons = (() => {
+    const value = amount.trim();
+    if (!/^\d+(\.\d{1,8})?$/.test(value)) return null;
+    const [whole, fraction = ''] = value.split('.');
+    return BigInt(whole) * 100_000_000n + BigInt(fraction.padEnd(8, '0'));
+  })();
+  const inboundBottleneck = Boolean(
+    routeReady &&
+    amountError &&
+    receiverAvailable !== undefined &&
+    (receiverAvailable === 0n ||
+      (parsedAmountShannons !== null &&
+        parsedAmountShannons > receiverAvailable &&
+        (senderAvailable === undefined || parsedAmountShannons <= senderAvailable - 100_000_000n))),
   );
-
-  const connectAndOpen = useCallback(
-    async (
-      runtime: ReturnType<typeof useFiberRoutingNode>,
-      label: string,
-      setProgress: (stage: ChannelProgressStage) => void,
-    ) => {
-      runtime.setError('');
-      setProgress('connecting');
-      addEvent(`${label} · connecting to Bottle`);
-      const alreadyConnected = runtime.peers.some((pubkey) =>
-        samePubkey(pubkey, bottlePeer.pubkey),
-      );
-      const connected =
-        alreadyConnected || (await runtime.connect(bottlePeer));
-      if (!connected) {
-        setProgress('error');
-        addEvent(`${label} · connection failed`);
-        return;
-      }
-      addEvent(`${label} · Bottle connected`);
-      setProgress('submitting');
-      let nextProgress: ChannelProgressStage | false | null;
-      try {
-        nextProgress = await openChannel(runtime, bottlePeer.pubkey, label);
-      } catch (error) {
-        runtime.setError(error instanceof Error ? error.message : 'Unable to open the channel.');
-        setProgress('error');
-        return;
-      }
-      if (!nextProgress) {
-        setProgress('error');
-        addEvent(`${label} · funding submission failed`);
-        return;
-      }
-      setProgress(nextProgress);
-      if (nextProgress === 'ready') {
-        addEvent(`${label} · existing ready channel reused`);
-      } else {
-        addEvent(`${label} · existing or new channel is still progressing`);
-      }
-    },
-    [addEvent, openChannel],
-  );
-
-  const createInvoice = useCallback(async () => {
-    if (!paymentRecoveryReady || !amountValid || restoreBlocked || !senderReady || !receiverReady || receiver.busy) return;
-    const result = await receiver.run('create invoice', (node) =>
-      node.newInvoice({
-        amount: ckbToHex(amount),
-        currency: 'Fibt',
-        description: 'Browser multi-hop tutorial',
-        expiry: '0xe10',
-        allow_trampoline_routing: true,
-      }),
-    );
-    if (!result) return;
-    try {
-      forwardPayment.current?.setInvoice({ amount, invoice: result.invoice_address, hash: result.invoice.data.payment_hash });
-      setPaymentRecovered(false);
-      setReviewStep(null);
-      addEvent(`Node C created ${amount} CKB invoice`);
-    } catch (error) { setPaymentRecoveryError(paymentErrorDetail(error)); }
-  }, [addEvent, amount, amountValid, restoreBlocked, paymentRecoveryReady, receiver, receiverReady, senderReady]);
 
   useEffect(() => {
     const payer = sender.nodeRef.current;
     const payee = receiver.nodeRef.current;
-    if (!payer || !payee || !sender.nodeInfo || !receiver.nodeInfo) return;
+    if (!payer || !payee || !sender.nodeInfo || !receiver.nodeInfo) {
+      setPaymentRecoveryReady(false);
+      return;
+    }
     const apply = (record: ForwardPayment | null) => {
       setGeneratedInvoice(record?.invoice ?? '');
       setPaymentHash(record?.hash ?? '');
@@ -469,47 +215,105 @@ export function FiberMultiHopInvoiceTutorial() {
       setPaymentSubmitted(record?.submitted ?? false);
       setRoute(record?.route ?? []);
       setPaymentErrorDetails(record?.detail ?? '');
-      setPaymentError(record?.status === 'Failed' ? paymentFailureMessage(record.detail)
-        : record?.detail ? 'Submission could not be confirmed. We are checking the saved payment; no second payment will be sent.' : '');
+      setPaymentError(
+        record?.status === 'Failed'
+          ? paymentFailureMessage(record.detail)
+          : record?.detail
+            ? 'Submission could not be confirmed. We are checking the saved payment; no second payment will be sent.'
+            : '',
+      );
     };
     setPaymentRecoveryReady(false);
     setPaymentRecoveryError('');
     try {
-      const flow = createForwardPayment({ payer, payee, bottle: bottlePeer.pubkey,
+      const flow = createForwardPayment({
+        payer,
+        payee,
+        bottle: bottlePeer.pubkey,
         key: `fiber-docs:forward-payment:${sender.nodeInfo.pubkey}:${receiver.nodeInfo.pubkey}`,
-        storage: window.localStorage, onChange: apply });
+        storage: window.localStorage,
+        onChange: apply,
+      });
       forwardPayment.current = flow;
       apply(flow.current());
       setPaymentRecovered(Boolean(flow.current()));
       setPaymentRecoveryReady(true);
-      const check = () => void flow.check().catch(error => setPaymentRecoveryError(paymentErrorDetail(error)));
+      const check = () => void flow.check().catch((error) => setPaymentRecoveryError(paymentErrorDetail(error)));
       check();
       const timer = window.setInterval(check, 2_000);
-      return () => { flow.dispose(); forwardPayment.current = null; window.clearInterval(timer); };
-    } catch (error) { setPaymentRecoveryError(paymentErrorDetail(error)); }
+      return () => {
+        flow.dispose();
+        forwardPayment.current = null;
+        window.clearInterval(timer);
+      };
+    } catch (error) {
+      setPaymentRecoveryError(paymentErrorDetail(error));
+    }
   }, [sender.nodeInfo?.pubkey, receiver.nodeInfo?.pubkey, sender.nodeRef, receiver.nodeRef]);
 
+  const createInvoice = useCallback(async () => {
+    if (!paymentRecoveryReady || !amountValid || restoreBlocked || !routeReady || receiver.busy) return;
+    const invoiceParams = {
+      amount: ckbToHex(amount),
+      currency: 'Fibt' as const,
+      description: 'Browser multi-hop tutorial',
+      expiry: '0xe10' as const,
+      allow_trampoline_routing: true,
+    };
+    const result = await receiver.run('create invoice', (node) =>
+      node.newInvoice(invoiceParams),
+    );
+    if (!result) return;
+    setInvoiceRpcSnapshot({ request: invoiceParams, response: result });
+    try {
+      forwardPayment.current?.setInvoice({
+        amount,
+        invoice: result.invoice_address,
+        hash: result.invoice.data.payment_hash,
+      });
+      setPaymentRecovered(false);
+      setLiquidityBeforePayment(null);
+    } catch (error) {
+      setPaymentRecoveryError(paymentErrorDetail(error));
+    }
+  }, [amount, amountValid, paymentRecoveryReady, receiver, restoreBlocked, routeReady]);
+
   const payInvoice = useCallback(async () => {
-    if (!paymentRecoveryReady || !forwardPayment.current || paymentPending || paymentAttempting.current || sender.busy) return;
+    if (!paymentRecoveryReady || restoreBlocked || !forwardPayment.current || paymentPending || paymentAttempting.current || sender.busy) return;
     paymentAttempting.current = true;
-    setReviewStep(null);
     setPaymentRecoveryError('');
+    if (senderChannel && receiverChannel) {
+      setLiquidityBeforePayment({ sender: senderChannel, receiver: receiverChannel });
+    }
     try {
       await forwardPayment.current.send();
-      addEvent('Checking the payment from Node A to Node C');
-    } catch (error) { setPaymentRecoveryError(paymentErrorDetail(error)); }
-    finally { paymentAttempting.current = false; }
-  }, [addEvent, sender.busy, paymentPending, paymentRecoveryReady]);
+    } catch (error) {
+      setPaymentRecoveryError(paymentErrorDetail(error));
+    } finally {
+      paymentAttempting.current = false;
+    }
+  }, [paymentPending, paymentRecoveryReady, receiverChannel, restoreBlocked, sender.busy, senderChannel]);
 
   const checkPayment = async () => {
-    try { await forwardPayment.current?.check(); }
-    catch (error) { setPaymentRecoveryError(paymentErrorDetail(error)); }
+    if (!forwardPayment.current || checkingStatus) return;
+    setCheckingStatus(true);
+    try {
+      await forwardPayment.current.check();
+    } catch (error) {
+      setPaymentRecoveryError(paymentErrorDetail(error));
+    } finally {
+      setCheckingStatus(false);
+    }
   };
 
-  const resetInvoice = () => {
+  const resetInvoice = (scrollToInvoice = false) => {
     if (paymentPending || paymentAttempting.current || sender.busy || receiver.busy) return;
-    try { forwardPayment.current?.clear(); }
-    catch (error) { setPaymentRecoveryError(paymentErrorDetail(error)); return; }
+    try {
+      forwardPayment.current?.clear();
+    } catch (error) {
+      setPaymentRecoveryError(paymentErrorDetail(error));
+      return;
+    }
     setPaymentRecovered(false);
     setAmount('1');
     setGeneratedInvoice('');
@@ -520,512 +324,755 @@ export function FiberMultiHopInvoiceTutorial() {
     setPaymentSubmitted(false);
     setPaymentError('');
     setPaymentErrorDetails('');
-    setReviewStep(null);
+    setLiquidityBeforePayment(null);
+    setInvoiceRpcSnapshot(null);
     setRoute([]);
     sender.setError('');
     receiver.setError('');
+    if (scrollToInvoice) {
+      document.getElementById('invoice')?.scrollIntoView({ behavior: 'smooth' });
+    }
   };
 
-  const article = (
-    <>
-      <section className={styles.section} data-tutorial-section="intro">
-        <div className={styles.stepLabel}>How it works</div>
-        <h2>Why use multi-hop payments?</h2>
-        <p>
-          Imagine paying a shop for the first time or using a paid service you have
-          never connected to before. Opening and funding a new channel with every
-          recipient would tie up funds and require waiting for on-chain confirmation.
-          Multi-hop payments let you reach a recipient through existing channels,
-          provided the route has enough available liquidity.
-        </p>
-        <p className={styles.followupParagraph}>
-          In this tutorial, Sender A pays Receiver C through Bottle B. C creates an
-          invoice requesting a specified amount of CKB, A submits it for payment,
-          and Bottle forwards it. The payment redistributes liquidity across two channels
-          without requiring a direct A–C channel or a new on-chain transaction for
-          each payment. The sections below explain the code behind each operation.
-        </p>
-      </section>
+  const routePrerequisite = [
+    { needed: !sender.nodeInfo, href: '#node-a', label: 'Start Sender A.' },
+    { needed: !receiver.nodeInfo, href: '#node-c', label: 'Start Receiver C.' },
+    { needed: !senderReady || !senderConnected, href: '#channel-a', label: 'Get the Sender A → Bottle channel ready.' },
+    { needed: !receiverReady || !receiverConnected, href: '#channel-c', label: 'Get the Receiver C → Bottle channel ready.' },
+  ].find(({ needed }) => needed);
 
-      <section className={styles.section} data-tutorial-section="roles">
-        <div className={styles.stepLabel}><span>1</span> Start two nodes</div>
-        <h2>Start a separate node for the sender and receiver</h2>
-        <p>
-          <code>useFiberRoutingNode()</code> creates a runtime for each node, and
-          <code> prepareNodes()</code> starts both nodes. Each node has its own
-          identity, keys, and storage; A and C do not share private node state.
-          If saved profiles are detected, the tutorial reuses those identities.
-        </p>
-        <p className={styles.followupParagraph}>
-          A and C each open a separate public channel with Bottle. A public channel
-          can be announced to the network for routing; it does not make the node’s
-          private keys or secret payment data public. Connecting to Bottle and
-          opening a channel are separate operations. <code>connectAndOpen()</code>
-          connects the selected node to Bottle, and <code>openChannel()</code> reuses an existing channel from a saved node profile, if available,
-          or opens a new public channel funded with the specified amount of CKB.
-          The runtime also reconnects known peers when restoring channels.
-        </p>
-        <div className={styles.routeDiagram}>
-          <b>Sender A</b><i>→</i><span>Bottle B · Public node</span><i>→</i><b>Receiver C</b>
-        </div>
-        <div className={styles.note}>
-          <strong>Channel setup and liquidity</strong>
+  const invoiceTone = invoiceStatus === 'Paid'
+    ? 'success'
+    : invoiceExpired
+      ? 'error'
+      : 'pending';
+
+  const senderBefore = liquidityBeforePayment?.sender.channel_id === senderChannel?.channel_id
+    ? liquidityBeforePayment?.sender
+    : undefined;
+  const receiverBefore = liquidityBeforePayment?.receiver.channel_id === receiverChannel?.channel_id
+    ? liquidityBeforePayment?.receiver
+    : undefined;
+  const paidAmount = paymentComplete && /^\d+(\.\d{1,8})?$/.test(invoiceAmount)
+    ? BigInt(ckbToHex(invoiceAmount))
+    : undefined;
+  const paidTotal = paidAmount !== undefined && paymentFee !== undefined
+    ? paidAmount + BigInt(paymentFee)
+    : undefined;
+
+  const busy = Boolean(sender.busy || receiver.busy) || checkingStatus || restoringBoth;
+  const hasSavedProfiles = Boolean(profiles?.sender.saved || profiles?.receiver.saved);
+  const bothProfilesSaved = Boolean(profiles?.sender.saved && profiles?.receiver.saved);
+
+  const steps = [
+    { id: 'setup', label: 'Setup', complete: routeReady },
+    { id: 'invoice', label: 'Create invoice', complete: Boolean(generatedInvoice) },
+    { id: 'pay', label: 'Pay invoice', complete: paymentPending || paymentComplete },
+    { id: 'outcome', label: 'Confirm outcome', complete: paymentComplete },
+  ];
+
+  return (
+    <LessonShell
+      tutorialIndex={tutorialIndex}
+      eyebrow="Fiber v0.10.1 · 25 min"
+      title="Send a Multi-Hop Invoice Payment"
+      lead="Run a sender and a receiver in your browser. Open channels with Bottle, create a Testnet invoice on Receiver C, and pay it from Sender A across two hops without a direct channel."
+      steps={steps}
+      stepperClassName={multiHop.contentsFour}
+    >
+      {paymentRecoveryError && <p className={styles.paymentError} role="alert">{paymentRecoveryError}</p>}
+
+      <section className={lesson.section} id="setup" aria-labelledby="setup-step-title">
+        <h2 id="setup-step-title">Setup</h2>
+
+        <div className={lesson.subsection} id="nodes">
+          <h3 id="nodes-title">Start nodes for Sender A and Receiver C</h3>
           <p>
-            Both channels must reach <code>CHANNEL_READY</code> before paying.
-            A needs enough available liquidity toward Bottle, and Bottle needs enough
-            available liquidity toward C. Funding C’s side does not automatically
-            provide Bottle with the liquidity needed to forward a payment to C.
-            For funding, opening a channel, and understanding its lifecycle, see{' '}
-            <a className={styles.inlineDownloadLink} href="/docs/build/open-channel-payment">
-              Open a channel and send a payment
-            </a>.
+            Sender A can pay Receiver C without opening a channel directly with them. Bottle B forwards the payment across two channels, so one channel with Bottle can reach many receivers.
           </p>
-        </div>
-        <small className={styles.fileReference}>{sourceReference('roles')}</small>
-      </section>
-
-      <section className={styles.section} data-tutorial-section="liquidity">
-        <div className={styles.stepLabel}><span>2</span> Manage liquidity</div>
-        <h2>Choose an amount the route can carry</h2>
-        <p className={styles.followupParagraph}>
-          <code>invoiceAmountError()</code> checks for a positive amount with at
-          most eight decimal places. The invoice limit is the smaller of A’s
-          available liquidity minus the 1 CKB routing-fee budget, and Bottle’s
-          available liquidity toward C (the remote side of C’s channel). Pending outgoing
-          transfers on A and incoming transfers on C are excluded.
-          However, these liquidity checks do not guarantee route availability at
-          payment time. Liquidity and node connectivity can change before the
-          payment is sent.
-        </p>
-        <p className={styles.followupParagraph}>
-          If receiving liquidity runs low, <strong>Restore receiving liquidity</strong> lets C return funds through Bottle to A using the same channels.
-          This increases Bottle’s liquidity toward C, allowing C to receive more payments.
-        </p>
-        <div className={`${styles.note} ${styles.noteInfo}`}>
-          <strong>Restoring liquidity moves existing funds</strong>
-          <p>The return amount defaults to 1 CKB for this campaign and can be changed.</p>
-          <p>Returning funds incurs routing fees and redistributes liquidity between the existing channels. It does not add new funds.</p>
-        </div>
-        <small className={styles.fileReference}>{sourceReference('liquidity')}</small>
-      </section>
-
-      <section className={styles.section} data-tutorial-section="invoice">
-        <div className={styles.stepLabel}><span>3</span> Create the invoice</div>
-        <h2>Create the invoice on Receiver C</h2>
-        <p>
-          <code>createInvoice()</code> uses the amount entered in the form and
-          calls <code>newInvoice()</code> through Receiver C’s runtime. The response
-          contains the encoded payment request in <code>invoice_address</code>.
-          The component saves it in <code>generatedInvoice</code> and saves its
-          payment hash for status checks.
-        </p>
-        <p className={styles.followupParagraph}>
-          <code>invoice_address</code> contains the long <code>fibt...</code> string
-          shown in the tutorial. The prefix <code>fibt</code>
-          identifies a Fiber Testnet invoice. Note that <code>invoice_address</code> is not a CKB wallet address.
-          It encodes payment details, including the amount,
-          expiry, and payment hash, for the sender to use.
-        </p>
-        <p className={styles.followupParagraph}>
-          <code>ckbToHex(amount)</code> converts CKB to an amount in shannons,
-          encoded as hexadecimal for the SDK (1 CKB = 100,000,000 shannons). <code>currency: 'Fibt'</code> selects Testnet,{' '}
-          <code>expiry: '0xe10'</code> sets a one-hour expiry, and{' '}
-          <code>allow_trampoline_routing: true</code> allows trampoline routing:
-          the sender delegates onward route finding to another node. Here, that
-          node is Bottle B. Creating an invoice requests payment; it does not
-          transfer funds. The tutorial then opens the payment review step for A.
-        </p>
-        <div className={styles.note}>
-          <strong>Payment hash and preimage</strong>
-          <p>
-            C keeps a secret called the preimage. Its hash is included in the
-            invoice, while the secret itself is not. Conditional transfers along
-            the route use this hash and timeouts to coordinate settlement or
-            recovery if payment cannot complete. C reveals the preimage to settle
-            the payment.
-          </p>
-        </div>
-        <small className={styles.fileReference}>{sourceReference('invoice')}</small>
-      </section>
-
-      <section className={styles.section} data-tutorial-section="transfer">
-        <div className={styles.stepLabel}><span>4</span> Transfer the invoice</div>
-        <h2>Pass the generated invoice to Sender A</h2>
-        <p>
-          The review screen displays <code>generatedInvoice</code> as read-only
-          text alongside the payment amount and maximum routing fee. The tutorial
-          passes C’s invoice directly to A; no paste step is needed.
-        </p>
-        <p className={styles.followupParagraph}>
-          <code>createForwardPayment()</code> creates the tutorial’s payment
-          controller, which saves payment state and resumes status checks after a
-          reload. When Send payment is clicked, <code>payInvoice()</code> asks this
-          controller to submit the saved invoice.
-        </p>
-        <p className={styles.followupParagraph}>
-          The invoice carries the payment request between the nodes; it does not
-          move funds by itself. Applications with separate sender and receiver
-          interfaces can deliver the same encoded request through a QR code, chat,
-          or another text transport.
-        </p>
-        <small className={styles.fileReference}>{sourceReference('transfer')}</small>
-      </section>
-
-      <section className={styles.section} data-tutorial-section="route">
-        <div className={styles.stepLabel}><span>5</span> Route the payment</div>
-        <h2>Use Bottle as the single public intermediary</h2>
-        <p>
-          A selects Bottle B as its trampoline node to route the payment to C
-          across the two channels.
-        </p>
-        <p className={styles.followupParagraph}>
-          <code>payInvoice()</code> asks the payment controller to call <code>sendPayment()</code> on A with C’s saved invoice.{' '}
-          <code>trampoline_hops: [bottlePeer.pubkey]</code> asks Bottle to
-          handle onward routing through the A–Bottle and Bottle–C channels.{' '}
-          <code>max_fee_amount: '0x5f5e100'</code> sets a routing-fee budget of
-          1 CKB in addition to the invoice amount. Trampoline routing can use the
-          full budget. The RPC result’s <code>fee</code> field reports the actual
-          charge shown beside the maximum fee after a successful payment.
-        </p>
-        <p className={styles.followupParagraph}>
-          In A–Bottle, A’s liquidity decreases and Bottle’s increases. In Bottle–C,
-          Bottle’s liquidity decreases and C’s increases by the invoice amount.
-          Bottle uses its own liquidity to forward the payment, and A covers any
-          routing fee in addition to the amount C receives.
-        </p>
-        <small className={styles.fileReference}>{sourceReference('route')}</small>
-      </section>
-
-      <section className={styles.section} data-tutorial-section="status">
-        <div className={styles.stepLabel}><span>6</span> Observe invoice state</div>
-        <h2>Poll the node that created the invoice</h2>
-        <p>
-          Once an invoice exists, the payment controller polls Receiver C with
-          <code> getInvoice()</code> every two seconds, using the payment hash to
-          identify the invoice. The response updates <code>invoiceStatus</code>
-          in the live demo and runtime panel. Polling begins before payment so
-          the tutorial can also detect an expired invoice. A brief{' '}
-          <code>Received</code> state may occur between checks.
-        </p>
-        <table className={styles.invoiceStatusTable} aria-label="Invoice statuses">
-          <thead>
-            <tr><th scope="col">Status</th><th scope="col">Meaning</th></tr>
-          </thead>
-          <tbody>
-            <tr><th scope="row"><code>Open</code></th><td>The invoice is awaiting payment and can be paid.</td></tr>
-            <tr><th scope="row"><code>Received</code></th><td>A payment has arrived but has not settled yet.</td></tr>
-            <tr><th scope="row"><code>Paid</code></th><td>The payment has settled and the invoice is paid.</td></tr>
-            <tr><th scope="row"><code>Cancelled</code></th><td>The invoice has been cancelled and can no longer be paid.</td></tr>
-            <tr><th scope="row"><code>Expired</code></th><td>The invoice’s expiry time has passed. Create a new invoice to request payment.</td></tr>
-          </tbody>
-        </table>
-        <small className={styles.fileReference}>{sourceReference('status')}</small>
-      </section>
-
-      <section className={styles.section} data-tutorial-section="result">
-        <div className={styles.stepLabel}><span>7</span> Confirm both ends</div>
-        <h2>Sender success and a paid invoice complete the flow</h2>
-        <p>
-          <code>multiHopPaymentOutcome()</code> reports success only when A’s
-          payment status is <code>Success</code> and C’s invoice status is{' '}
-          <code>Paid</code>. A sender status of <code>Failed</code> produces a failed
-          outcome; otherwise the outcome stays pending. This keeps sender
-          submission separate from confirmed receipt.
-        </p>
-        <p className={styles.followupParagraph}>
-          Before submitting the payment, the controller saves its invoice,
-          amount, payment hash, and submitted state. After a reload, restore the
-          same browser nodes to resume status checks. The controller never
-          automatically submits the saved payment again. An uncertain submission
-          remains pending until its status can be confirmed.
-        </p>
-        <p className={styles.followupParagraph}>
-          The payment hash identifies the payment for lookup; it is not standalone
-          proof of receipt. <code>getPayment()</code> on A confirms the sender’s
-          status, while <code>getInvoice()</code> on C confirms receipt. The
-          Check payment status action runs these checks on demand.
-        </p>
-        <div className={styles.note}>
-          <strong>If the payment does not complete</strong>
-          <p>
-            If the route has insufficient liquidity, try a smaller amount; either
-            channel can limit the payment. If the invoice has expired, create
-            another one. If waiting times out, check the existing payment’s status
-            before submitting another payment: a timeout alone does not establish
-            that the payment failed.
-          </p>
-        </div>
-        <small className={styles.fileReference}>{sourceReference('result')}</small>
-      </section>
-
-      <section className={styles.section} data-tutorial-section="react">
-        <div className={styles.stepLabel}><span>8</span> Wire React</div>
-        <h2>Wire the two runtimes into React</h2>
-        <p>
-          <code>FiberMultiHopInvoiceTutorial()</code> owns both runtimes and the
-          payment state. <code>amount</code> tracks the editable form value, while{' '}
-          <code>invoiceAmount</code> preserves the amount used when the invoice was
-          created. <code>generatedInvoice</code> holds the exact request paid by A.
-          <code> paymentStatus</code> and <code>invoiceStatus</code> track each end
-          independently.
-        </p>
-        <p className={styles.followupParagraph}>
-          <code>multiHopStep()</code> selects the visible stage from channel
-          readiness, invoice creation, and payment submission.{' '}
-          <code>multiHopPaymentOutcome()</code> determines the result. Reviewing
-          an earlier stage changes <code>reviewStep</code> without resetting the
-          payment. <code>resetInvoice()</code> clears the invoice and result only
-          when no payment is pending, allowing another invoice to be created.
-        </p>
-        <small className={styles.fileReference}>{sourceReference('react')}</small>
-      </section>
-
-      <section className={styles.section} data-tutorial-section="download">
-        <div className={styles.stepLabel}>Optional local setup</div>
-        <h2>Run the complete project locally</h2>
-        <p>
-          <a
-            className={styles.inlineDownloadLink}
-            download
-            href="/downloads/fiber-multi-hop-invoice.zip"
-          >
-            Download the complete project
-          </a>
-          . The archive contains this live tutorial’s React component, runtime,
-          styles, article, and code panel in a standalone Next.js application,
-          with the required browser headers. After extracting it,
-          open the <code>multi-hop-invoice</code> directory and run:
-        </p>
-        <div className={styles.setupCodeBlock}>
-          <div className={styles.setupCodeHeader}><span>Terminal</span></div>
-          <pre><code>{`npm install
-npm run dev`}</code></pre>
-        </div>
-        <p className={styles.followupParagraph}>
-          Then open <code>http://localhost:3000</code> in your browser.
-        </p>
-      </section>
-    </>
-  );
-
-  const liveDemo = (
-    <div className={`${styles.channelDemoSurface} ${styles.multiHopDemo}`}>
-      <div className={styles.paymentPreviewStage}>
-        <div className={styles.paymentCard}>
-          <div className={`${styles.paymentStatusGrid} ${styles.verifiedStatusGrid}`} aria-live="polite">
-            {[
-              { label: 'Sender A', value: participantStatusLabel({ nodeRunning: Boolean(sender.nodeInfo), roleReady: senderReady }), tone: sender.nodeInfo ? styles.statusSuccess : styles.statusIdle },
-              { label: 'Receiver C', value: participantStatusLabel({ nodeRunning: Boolean(receiver.nodeInfo), roleReady: receiverReady }), tone: receiver.nodeInfo ? styles.statusSuccess : styles.statusIdle },
-              { label: 'Invoice', value: invoiceStatus, tone: invoiceStatus === 'Paid' ? styles.statusSuccess : invoiceStatus === 'Cancelled' ? styles.statusError : invoiceStatus === 'Received' ? styles.statusWaiting : styles.statusIdle },
-              { label: 'Result', value: paymentComplete ? 'Paid' : paymentStatus === 'Failed' ? 'Failed' : paymentPending ? 'Submitted' : '—', tone: paymentComplete ? styles.statusSuccess : paymentStatus === 'Failed' ? styles.statusError : paymentPending ? styles.statusWaiting : styles.statusIdle },
-            ].map(({ label, value, tone }) => <div key={label}>
-              <span>{label}</span>
-              <strong className={styles.verifiedStatusValue}><i className={`${styles.statusDot} ${tone}`} /><b className={styles.verifiedStatusText}>{value}</b></strong>
-            </div>)}
+          <div className={styles.routeDiagram} aria-label="Payment route">
+            <b>Sender A</b><i>→</i><span>Bottle B</span><i>→</i><b>Receiver C</b>
           </div>
-
-          <ol className={styles.verifiedResultProgress} aria-label="Tutorial progress">
-            {steps.map((label, index) => <li data-state={index < currentStep ? 'done' : index === currentStep ? 'current' : 'upcoming'} data-viewing={index === displayedStep} key={label}>
-              <button aria-current={index === displayedStep ? 'step' : undefined} disabled={index > currentStep || (displayedStep === 1 && restoreBlocked)} onClick={() => setReviewStep(index < currentStep ? index : null)} type="button">
-                <i>{index < currentStep ? '✓' : index + 1}</i><span>{label}</span>
-              </button>
-            </li>)}
-          </ol>
-
-          {reviewing && <div className={styles.verifiedReviewBar}>
-            <span>Reviewing: {steps[displayedStep]}</span>
-            <button onClick={() => setReviewStep(null)} type="button">Return to current step</button>
-          </div>}
-
-          <section className={`${styles.verifiedResultStage} ${styles.multiHopStage} ${displayedStep === 0 && !reviewing ? styles.verifiedSetupStage : ''}`} aria-label={steps[displayedStep]} ref={stageRef} tabIndex={-1}>
-            {displayedStep === 0 && (reviewing ? <div className={styles.verifiedReviewSummary}>
-              <span>Set up complete</span>
-              <div className={styles.verifiedSetupReviewGrid}>
-                {[
-                  { label: 'Sender Node A', runtime: sender, channel: senderChannel },
-                  { label: 'Receiver Node C', runtime: receiver, channel: receiverChannel },
-                ].map(({ label, runtime, channel }) => <section key={label}>
-                  <header><span>{label}</span><strong className={styles.verifiedStatusValue}><i className={`${styles.statusDot} ${channel && isReadyState(channel.state.state_name) ? styles.statusSuccess : styles.statusIdle}`} /><b className={styles.verifiedStatusText}>{channelStateLabel(channel?.state.state_name)}</b></strong></header>
-                  <dl><div><dt>On-chain balance</dt><dd>{hexToCkb(runtime.balance)} CKB</dd></div><div><dt>Local channel liquidity</dt><dd>{hexToCkb(channel?.local_balance)} CKB</dd></div><div><dt>Remote channel liquidity</dt><dd>{hexToCkb(channel?.remote_balance)} CKB</dd></div></dl>
-                </section>)}
-              </div>
-            </div> : <div className={styles.verifiedSetupNode}>
-              <div className={styles.paymentFlow}>
-                <div className={styles.paymentFlowNumber}>1</div>
-                <div className={styles.paymentFlowBody}>
-                  <strong>{!profiles ? 'Checking saved profiles…' : profiles.sender.saved || profiles.receiver.saved ? 'Continue with your existing browser nodes' : 'Set up your sender and receiver'}</strong>
-                  <span>{profiles?.sender.source === 'earlier'
-                    ? 'We found your browser node from an earlier tutorial. Reuse it as Sender A; Receiver C has a separate identity.'
-                    : profiles?.sender.saved || profiles?.receiver.saved
-                      ? 'Saved profiles found. Start the nodes to check their funding and channel liquidity.'
-                      : 'Sender A sends the payment. Receiver C creates the invoice and receives it. Start to create their separate identities.'}</span>
-                </div>
-                <div className={styles.multiHopSetupActions}>
+          <NodeFundingInstructions payer="Sender A" receiver="Receiver C" />
+          <p>Sender A and Receiver C keep their keys and other node data in separate IndexedDB stores.</p>
+          <p>
+            If you’ve completed earlier Fiber tutorials in this browser, starting Sender A may reuse your saved browser node identity and Bottle channel. After a page reload, start both nodes again to resume.
+          </p>
+          <ChannelFundingBreakdown />
+          {hasSavedProfiles && !sender.nodeInfo && !receiver.nodeInfo && (
+            <div className={multiHop.profileNotice}>
+              <p>
+                {profiles?.sender.source === 'earlier'
+                  ? 'A browser node from an earlier tutorial was found and will be reused as Sender A.'
+                  : 'Saved node profiles were found in this browser and will be reused when you restore.'}
+              </p>
+              <div className={multiHop.profileNoticeActions}>
                 <button
-                  className={`${styles.startButton} ${styles.demoAction} ${!nodesPrepared ? styles.demoPrimaryAction : ''}`}
-                  disabled={!profiles || preparingNodes || freshStartRequested || nodesPrepared}
-                  onClick={sender.isolationReady === false || receiver.isolationReady === false ? () => window.location.reload() : () => void prepareNodes()}
                   type="button"
-                >{preparingNodes ? 'Starting nodes…' : sender.isolationReady === false || receiver.isolationReady === false ? 'Reload to enable WASM' : nodesPrepared ? 'Nodes running' : sender.error || receiver.error ? 'Retry setup' : profiles?.sender.saved || profiles?.receiver.saved ? 'Restore nodes' : 'Prepare nodes'}</button>
-                {(profiles?.sender.saved || profiles?.receiver.saved) && !sender.nodeInfo && !receiver.nodeInfo && <button
-                  className={styles.demoAction}
-                  disabled={preparingNodes || freshStartRequested}
-                  onClick={startFreshNodes}
+                  className={multiHop.primaryAction}
+                  disabled={restoringBoth || Boolean(sender.busy || receiver.busy)}
+                  onClick={() => void restoreBothNodes()}
+                >
+                  {restoringBoth
+                    ? 'Restoring nodes…'
+                    : bothProfilesSaved
+                      ? 'Restore both nodes'
+                      : 'Restore & start both nodes'}
+                </button>
+                <button
                   type="button"
-                >Start fresh nodes</button>}
-                </div>
+                  disabled={restoringBoth || Boolean(sender.busy || receiver.busy)}
+                  onClick={useFreshProfiles}
+                >
+                  Use fresh identities instead
+                </button>
               </div>
-              <div className={styles.verifiedSetupDisclosures}>
-                <NodeSetup
-                  channelExists={Boolean(senderChannel)} channelState={senderChannel?.state.state_name ?? 'Not opened'}
-                  expanded={expandedRole === 'sender'} locked={!nodesPrepared} number="2"
-                  onToggle={() => setExpandedRole((role) => role === 'sender' ? null : 'sender')}
-                  onConnectAndOpen={() => connectAndOpen(sender, 'Node A channel', setSenderChannelProgress)}
-                  profile={profiles?.sender ?? null} progressStage={senderChannelProgress} runtime={sender} title="Sender A"
-                />
-                <NodeSetup
-                  channelExists={Boolean(receiverChannel)} channelState={receiverChannel?.state.state_name ?? 'Not opened'}
-                  expanded={expandedRole === 'receiver'} locked={!nodesPrepared} number="3"
-                  onToggle={() => setExpandedRole((role) => role === 'receiver' ? null : 'receiver')}
-                  onConnectAndOpen={() => connectAndOpen(receiver, 'Node C channel', setReceiverChannelProgress)}
-                  profile={profiles?.receiver ?? null} progressStage={receiverChannelProgress} runtime={receiver} title="Receiver C"
-                />
-              </div>
-            </div>)}
+            </div>
+          )}
+          <div className={lesson.nodeGrid}>
+            <SetupNodeCard
+              label="Sender Node A"
+              mark="A"
+              nodeId="node-a"
+              runtime={sender}
+              channelAmount={channelAmount}
+              readyToStart={Boolean(profiles)}
+              savedProfile={Boolean(profiles?.sender.saved)}
+              onStart={startSender}
+            />
+            <SetupNodeCard
+              label="Receiver Node C"
+              mark="C"
+              nodeId="node-c"
+              runtime={receiver}
+              channelAmount={channelAmount}
+              readyToStart={Boolean(profiles)}
+              savedProfile={Boolean(profiles?.receiver.saved)}
+              onStart={startReceiver}
+            />
+          </div>
+          <LessonCode codeFiles={codeFiles} files={['nodes', 'balance']} />
+        </div>
 
-            {displayedStep === 1 && <div className={styles.multiHopForm}>
-              {reviewing ? <>
-                <div className={styles.verifiedReviewState}><span>Invoice amount</span><strong>{invoiceAmount} CKB</strong></div>
-                <div className={styles.multiHopField}>
-                  <span>Invoice created by Node C</span>
-                  <div className={styles.multiHopInvoiceText}>
-                    <code title={generatedInvoice}>{generatedInvoice}</code>
-                    <CopyValue value={generatedInvoice} label="Copy invoice" iconOnly />
-                  </div>
-                </div>
-                <button className={styles.verifiedPrimaryAction} disabled={paymentPending || Boolean(sender.busy) || Boolean(receiver.busy)} onClick={resetInvoice} type="button">Create another invoice</button>
-                {paymentPending && <p className={styles.multiHopHelp}>Wait for this payment to finish before creating another invoice.</p>}
-              </> : <>
-                <label className={styles.multiHopField}>
-                  <span>Enter an invoice amount for Receiver C <span className={styles.multiHopExpiryNote}>(Expires after one hour)</span></span>
-                  <span className={styles.multiHopAmountInput}>
-                    <input aria-invalid={!amountValid} aria-describedby={`invoice-amount-help${amountError ? ' invoice-amount-error' : ''}`} inputMode="decimal" onChange={(event) => setAmount(event.target.value)} value={amount} disabled={!paymentRecoveryReady || Boolean(paymentRecoveryError) || restoreBlocked || Boolean(receiver.busy)} />
-                    <span>CKB</span>
-                  </span>
-                </label>
-                {amountError && <p role="alert" className={styles.multiHopError} id="invoice-amount-error">{amountError}</p>}
-                <div className={styles.multiHopLiquidity}>
-                  <ChannelLiquidity left="A" right="B" leftAmount={senderAvailable} rightAmount={bottleSenderAvailable} leftDirection="Outbound from A" rightDirection="Inbound to A" />
-                  <ChannelLiquidity left="B" right="C" leftAmount={receiverAvailable} rightAmount={receiverLocalAvailable} leftDirection="Inbound to C" rightDirection="Outbound from C" />
-                </div>
-                <p className={styles.multiHopHelp} id="invoice-amount-help">
-                  Maximum invoice: <strong>{hexToCkb(maximumInvoice)} CKB</strong>
-                  {maximumInvoice !== undefined && maximumInvoice > 0n && ' · 1 CKB reserved for routing fees'}
-                </p>
-                <details className={styles.multiHopLiquidityExplanation}>
-                  <summary>How is available liquidity calculated?</summary>
-                  <p>A new channel funded with 500 CKB normally reserves 100 CKB for on-chain settlement, leaving 400 CKB for payments before transfers and fees. Another 1 CKB is reserved for the maximum routing fee.</p>
-                </details>
-                <button className={`${styles.verifiedPrimaryAction} ${styles.multiHopInvoiceAction}`} disabled={!paymentRecoveryReady || Boolean(paymentRecoveryError) || restoreBlocked || !senderReady || !receiverReady || !amountValid || Boolean(receiver.busy)} onClick={() => void createInvoice()} type="button">{receiver.busy === 'create invoice' ? 'Creating invoice…' : 'Create invoice'}</button>
-                {paymentRecoveryReady && !paymentRecoveryError && <RestoreLiquidityPanel sender={sender} receiver={receiver} onBlocked={setRestoreBlocked} onRestored={() => { setAmount('1'); addEvent('Receiving liquidity restored · C → Bottle B → A'); }} />}
-              </>}
-            </div>}
+        <div className={lesson.subsection} id="channels">
+          <BottleChannelIntro payer="Sender A" receiver="Receiver C" />
+          <div className={lesson.nodeGrid}>
+            <OpenChannelCard
+              label="Sender Node A"
+              liquidityLabel="Sender A"
+              nodeLetter="A"
+              runtime={sender}
+              channelAmount={channelAmount}
+              stage={senderStage}
+              setStage={setSenderStage}
+            />
+            <OpenChannelCard
+              label="Receiver Node C"
+              liquidityLabel="Receiver C"
+              nodeLetter="C"
+              runtime={receiver}
+              channelAmount={channelAmount}
+              stage={receiverStage}
+              setStage={setReceiverStage}
+            />
+          </div>
+          <ChannelOpeningGuide stages={[senderStage, receiverStage]} />
+          <LessonCode codeFiles={codeFiles} files={['channels']} />
+        </div>
 
-            {displayedStep === 2 && <div className={styles.multiHopForm}>
-              <dl className={styles.multiHopPaymentDetails}>
-                <div className={styles.multiHopPaymentAmount}>
-                  <dt>Payment amount</dt>
+        <div className={lesson.subsection} id="liquidity">
+          <h3 id="liquidity-title">Understanding route liquidity</h3>
+          <p>
+            <strong>Outbound liquidity</strong> is what Sender A can push toward Bottle B on A–B. <strong>Inbound liquidity</strong> is what Receiver C can receive from Bottle’s side of B–C. The invoice limit is the smaller of A’s outbound balance (minus the 1 CKB routing-fee budget) and Bottle’s balance toward C, excluding pending transfers.
+          </p>
+          <p>
+            If Bottle’s receiving liquidity toward Receiver C runs low after several payments, <strong>Restore receiving liquidity</strong> sends funds back from C through Bottle to A over the same channels. Returning funds incurs routing fees and redistributes existing liquidity—it does not add new funds.
+          </p>
+          <div className={lesson.experiment} aria-label="Route liquidity and restoration">
+            <div className={lesson.paymentLiquidity}>
+              <h3>Live route liquidity</h3>
+              <ChannelLiquidity
+                label="Sender A"
+                channel={senderReady ? senderChannel : undefined}
+              />
+              <ChannelLiquidity
+                label="Receiver C"
+                bottleFirst
+                channel={receiverReady ? receiverChannel : undefined}
+              />
+            </div>
+            <RestoreLiquidityPanel
+              sender={sender}
+              receiver={receiver}
+              forwardPending={paymentPending}
+              onBlocked={setRestoreBlocked}
+              onRestored={() => setAmount('1')}
+            />
+          </div>
+          <LessonCode codeFiles={codeFiles} files={['liquidity']} />
+        </div>
+      </section>
+
+      <section className={lesson.section} id="invoice" aria-labelledby="invoice-step-title">
+        <h2 id="invoice-step-title">Create an invoice on Receiver C</h2>
+        <p>
+          Receiver C calls <code>newInvoice()</code> to encode a payment request in <code>invoice_address</code>. The long <code>fibt...</code> string identifies a Fiber Testnet invoice—it is not a CKB wallet address. It encodes the amount in shannons (<code>1 CKB = 100,000,000 shannons</code>), a one-hour expiry (<code>0xe10</code>), a payment hash, and <code>allow_trampoline_routing: true</code> so Sender A can delegate onward routing to Bottle B.
+        </p>
+        <p>
+          Receiver C keeps a random secret called the <strong>payment preimage</strong> and puts its hash into the invoice. Conditional transfers along A → B → C lock funds to that hash; C reveals the preimage to claim the payment. Creating an invoice only requests payment—it does not move funds.
+        </p>
+        <div className={lesson.experiment} aria-label="Create invoice on Receiver C">
+          {generatedInvoice ? (
+            <div className={lesson.result}>
+              <div role="status"><ResultHeading title="Invoice created" tone="success" /></div>
+              <dl className={`${styles.multiHopOutcomeFacts} ${lesson.resultFacts}`}>
+                <div className={styles.multiHopOutcomeAmount}>
+                  <dt>Invoice amount</dt>
                   <dd>{invoiceAmount} <span>CKB</span></dd>
                 </div>
                 <div>
-                  <dt>Max. routing fee</dt>
-                  <dd>1 CKB</dd>
-                </div>
-                {paymentComplete && <div><dt>Actual routing fee</dt><dd>{paymentFee !== undefined ? `${hexToCkb(paymentFee)} CKB` : 'Unavailable'}</dd></div>}
-                <div>
-                  <dt>Invoice generated by Receiver C</dt>
-                  <dd className={styles.multiHopInvoiceText}><code title={generatedInvoice}>{generatedInvoice}</code></dd>
+                  <dt>Invoice status</dt>
+                  <dd className={lesson.resultStatus} data-tone={invoiceTone}>{invoiceStatus}</dd>
                 </div>
               </dl>
-              {!reviewing && <>
-                <div className={styles.multiHopActions}>
-                  {!invoiceExpired && <button className={styles.verifiedPrimaryAction} disabled={!paymentRecoveryReady || Boolean(paymentRecoveryError) || !senderReady || !receiverReady || !generatedInvoice || paymentPending || Boolean(sender.busy)} onClick={() => void payInvoice()} type="button">Send payment</button>}
+              <div className={multiHop.invoiceBox}>
+                <div className={lesson.copyableValue}>
+                  <span className={lesson.nodeCardLabel}>Invoice generated by Receiver C</span>
+                  <CopyIconButton value={generatedInvoice} label="Copy invoice" />
                 </div>
-                {(invoiceExpired || paymentStatus === 'Failed') && !paymentPending && <div className={styles.verifiedReviewState}><strong>{invoiceExpired ? `This invoice is ${invoiceStatus.toLowerCase()}.` : 'Need to change the amount?'}</strong><p>Create a new request to continue with a different amount.</p><button disabled={Boolean(sender.busy) || Boolean(receiver.busy)} onClick={resetInvoice} type="button">Create a new invoice</button></div>}
-              </>}
-              {reviewing && <p className={styles.multiHopHelp}>View the payment status in Outcome.</p>}
-            </div>}
+                <code title={generatedInvoice}>{generatedInvoice}</code>
+              </div>
+              {paymentHash && (
+                <ResultValue label="Payment hash" value={paymentHash} copyLabel="Copy payment hash" />
+              )}
+              <div className={lesson.actions}>
+                {!paymentSubmitted && !invoiceExpired && (
+                  <a className={lesson.resultLink} href="#pay">Continue to payment</a>
+                )}
+                <button
+                  type="button"
+                  disabled={paymentPending || busy}
+                  onClick={() => resetInvoice(false)}
+                >
+                  Create another invoice
+                </button>
+              </div>
+              {paymentPending && (
+                <p className={lesson.waitingBanner} role="status">
+                  Wait for the current payment to finish before creating another invoice.
+                </p>
+              )}
+              <LiveRpcInspector
+                className={multiHop.rpcInspector}
+                kind={invoiceRpcSnapshot ? 'response' : 'summary'}
+                method="new_invoice"
+                request={
+                  invoiceRpcSnapshot?.request ?? {
+                    amount: /^\d+(\.\d{1,8})?$/.test(invoiceAmount) ? ckbToHex(invoiceAmount) : invoiceAmount,
+                    currency: 'Fibt',
+                    description: 'Browser multi-hop tutorial',
+                    expiry: '0xe10',
+                    allow_trampoline_routing: true,
+                  }
+                }
+                response={
+                  invoiceRpcSnapshot?.response ?? {
+                    invoice_address: generatedInvoice,
+                    payment_hash: paymentHash,
+                    status: invoiceStatus,
+                  }
+                }
+              />
+            </div>
+          ) : (
+            <div className={multiHop.invoiceForm}>
+              <div className={multiHop.amountField}>
+                <div className={multiHop.amountHeader}>
+                  <label className={lesson.nodeCardLabel} htmlFor={invoiceAmountInputId}>
+                    Invoice amount for Receiver C
+                  </label>
+                  <span className={multiHop.expiryNote}>Expires after one hour</span>
+                </div>
+                <div className={multiHop.amountInputWrap}>
+                  <input
+                    id={invoiceAmountInputId}
+                    aria-invalid={!waitingForLiquidity && Boolean(amountError)}
+                    aria-describedby={`invoice-amount-help${amountError ? ' invoice-amount-error' : ''}`}
+                    inputMode="decimal"
+                    value={amount}
+                    onChange={(event) => setAmount(event.target.value)}
+                    disabled={!routeReady || !paymentRecoveryReady || Boolean(paymentRecoveryError) || restoreBlocked || Boolean(receiver.busy)}
+                  />
+                  <span>CKB</span>
+                </div>
+              </div>
+              <p className={multiHop.amountMeta} id="invoice-amount-help">
+                Maximum invoice: <strong>{hexToCkb(maximumInvoice)} CKB</strong>
+                {maximumInvoice !== undefined && maximumInvoice > 0n && ' · 1 CKB reserved for routing fees'}
+              </p>
+              {amountError && (
+                <p id="invoice-amount-error" role={waitingForLiquidity ? 'status' : 'alert'} className={waitingForLiquidity ? lesson.waitingBanner : styles.paymentError}>
+                  {amountError}
+                </p>
+              )}
+              {inboundBottleneck && receiverAvailable !== undefined && (
+                <p className={multiHop.bottleneckHint}>
+                  Bottle B currently has <strong>{hexToCkb(receiverAvailable)} CKB</strong> available toward Receiver C.{' '}
+                  <a className={lesson.resultLink} href="#liquidity">Restore receiving liquidity ↑</a>
+                </p>
+              )}
+              <details className={lesson.supportingDetails}>
+                <summary>How is available liquidity calculated?</summary>
+                <p>
+                  Sender A starts with {nodeSpendable} CKB available for payments. The demo sets aside up to 1 CKB of that balance for routing fees.
+                </p>
+              </details>
+              <div className={lesson.actions}>
+                <button
+                  className={lesson.primary}
+                  type="button"
+                  disabled={!routeReady || !paymentRecoveryReady || Boolean(paymentRecoveryError) || restoreBlocked || !amountValid || Boolean(receiver.busy)}
+                  onClick={() => void createInvoice()}
+                >
+                  {receiver.busy === 'create invoice' ? 'Creating invoice…' : 'Create invoice'}
+                </button>
+              </div>
+              {routePrerequisite && (
+                <p className={lesson.prerequisiteHint}>
+                  <a href={routePrerequisite.href}>{routePrerequisite.label}</a>
+                </p>
+              )}
+            </div>
+          )}
+          {receiver.error && <p className={styles.paymentError} role="alert">{receiver.error}</p>}
+        </div>
+        <LessonCode codeFiles={codeFiles} files={['invoice']} />
+      </section>
 
-            {displayedStep === 3 && <div className={styles.multiHopOutcome} aria-live="polite" data-outcome={paymentComplete ? 'paid' : paymentOutcome}>
-              <header className={styles.multiHopOutcomeHeader}>
-                <i className={styles.multiHopOutcomeMark} aria-hidden="true">
-                  {paymentComplete ? '✓' : paymentOutcome === 'failed' ? '!' : <span className={styles.multiHopPendingDots}><i /><i /><i /></span>}
-                </i>
-                <h2>{paymentComplete ? 'Payment completed' : paymentOutcome === 'failed' ? 'Payment failed' : 'Payment pending'}</h2>
-              </header>
-              {!paymentComplete && <p className={styles.multiHopHelp}>{paymentError || (paymentStatus === 'Success' ? 'Sender A has sent the payment. Waiting for Receiver C to confirm receipt.' : 'Your payment is being routed to Receiver C. Keep this page open while we check its status.')}</p>}
-              {!paymentComplete && rawPaymentError && <p className={styles.multiHopError}><strong>Fiber error: </strong>{rawPaymentError}</p>}
-              <dl className={styles.multiHopOutcomeFacts}>
-                <div className={styles.multiHopOutcomeAmount}><dt>{paymentComplete ? 'Amount received' : 'Payment amount'}</dt><dd>{invoiceAmount} <span>CKB</span></dd></div>
-                <div><dt>Routing fee</dt><dd>Actual: {paymentComplete ? paymentFee !== undefined ? `${hexToCkb(paymentFee)} CKB` : 'Unavailable' : paymentOutcome === 'failed' ? 'Unavailable' : 'Pending'} · Maximum: 1 CKB</dd></div>
-                <div><dt>Payment flow</dt><dd className={styles.multiHopOutcomeFlow}><span>Sender A</span><i aria-hidden="true">→</i><span>Bottle B</span><i aria-hidden="true">→</i><span>Receiver C</span></dd></div>
-                <div><dt>Invoice status</dt><dd className={styles.multiHopOutcomeInvoice}><i aria-hidden="true" className={`${styles.statusDot} ${invoiceStatusTone}`} />{invoiceStatus}</dd></div>
-              </dl>
-              {paymentComplete && <div className={styles.multiHopField}>
-                <span id="payment-proof-label">Payment hash</span>
-                <div className={styles.multiHopProofValue}>
-                  <code aria-labelledby="payment-proof-label" className={styles.multiHopHash}>{paymentHash}</code>
-                  <CopyValue value={paymentHash} label="Copy payment hash" iconOnly />
+      <section className={lesson.section} id="pay" aria-labelledby="pay-step-title">
+        <h2 id="pay-step-title">Route and pay the invoice through Bottle</h2>
+        <p>
+          The page passes Receiver C’s encoded invoice directly to Sender A—in separate apps, you would deliver the same <code>fibt...</code> string via a QR code, chat message, or API response.
+        </p>
+        <p>
+          When you select <strong>Send payment</strong>, Sender A calls <code>sendPayment()</code> with <code>trampoline_hops: [bottlePeer.pubkey]</code> and <code>max_fee_amount: &apos;{maxRoutingFeeHex}&apos;</code> (a 1 CKB fee budget). Watch the two liquidity bars as the payment settles: on A–B, A’s balance decreases by the invoice amount plus the actual routing fee while Bottle’s increases; on B–C, Bottle’s balance decreases and Receiver C gains the invoice amount.
+        </p>
+        <div className={lesson.experiment} aria-label="Pay invoice from Sender A">
+          {senderChannel && receiverChannel && senderReady && receiverReady && (
+            <aside className={lesson.paymentLiquidity} aria-label="Payment route liquidity">
+              <h3>Channel liquidity</h3>
+              <ChannelLiquidity
+                label="Sender A"
+                channel={paymentPending ? senderBefore ?? senderChannel : senderChannel}
+                before={senderBefore}
+                transferred={paidTotal}
+              />
+              <ChannelLiquidity
+                label="Receiver C"
+                bottleFirst
+                channel={paymentPending ? receiverBefore ?? receiverChannel : receiverChannel}
+                before={receiverBefore}
+                transferred={paidAmount}
+              />
+            </aside>
+          )}
+          <div className={lesson.paymentContent}>
+            {paymentRecovered && generatedInvoice && (
+              <p className={paymentPending ? lesson.waitingBanner : multiHop.recoveredBanner} role="status">
+                Restored your saved {paymentSubmitted ? 'payment' : 'invoice'}.{' '}
+                {paymentPending
+                  ? 'Checking its status; no new payment has been sent.'
+                  : 'Its current status is shown below.'}
+              </p>
+            )}
+            {generatedInvoice ? (
+              <div className={lesson.result}>
+                <dl className={`${styles.multiHopOutcomeFacts} ${lesson.resultFacts}`} aria-label="Payment review">
+                  <div className={styles.multiHopOutcomeAmount}>
+                    <dt>Payment amount</dt>
+                    <dd>{invoiceAmount} <span>CKB</span></dd>
+                  </div>
+                  <div>
+                    <dt>Max. routing fee</dt>
+                    <dd>1 CKB</dd>
+                  </div>
+                  {paymentComplete && (
+                    <div>
+                      <dt>Actual routing fee</dt>
+                      <dd>{paymentFee !== undefined ? `${hexToCkb(paymentFee)} CKB` : 'Unavailable'}</dd>
+                    </div>
+                  )}
+                  <div>
+                    <dt>Invoice status</dt>
+                    <dd className={lesson.resultStatus} data-tone={invoiceTone}>{invoiceStatus}</dd>
+                  </div>
+                </dl>
+                <div className={multiHop.invoiceBox}>
+                  <div className={lesson.copyableValue}>
+                    <span className={lesson.nodeCardLabel}>Invoice generated by Receiver C</span>
+                    <CopyIconButton value={generatedInvoice} label="Copy invoice" />
+                  </div>
+                  <code title={generatedInvoice}>{generatedInvoice}</code>
                 </div>
-              </div>}
-              {paymentPending && <button disabled={Boolean(sender.busy)} onClick={() => void checkPayment()} type="button">Check payment status</button>}
-              {paymentOutcome === 'failed' && <p className={styles.multiHopHelp}>Create another invoice to try again with a new payment hash.</p>}
-              {!paymentPending && <button disabled={Boolean(sender.busy) || Boolean(receiver.busy)} onClick={resetInvoice} type="button">Create another invoice</button>}
-            </div>}
-            {paymentRecovered && generatedInvoice && <p className={styles.multiHopHelp}>Restored your saved {paymentSubmitted ? 'payment' : 'invoice'}. {paymentPending ? 'Checking its status; no new payment has been sent.' : 'Its current status is shown above.'}</p>}
-            {paymentRecoveryError && <p role="alert" className={styles.multiHopError}>{paymentRecoveryError}</p>}
-            {displayedStep !== 0 && (receiver.error || (sender.error && !paymentSubmitted)) && <div className={styles.multiHopError} role="alert">{receiver.error || sender.error}</div>}
-          </section>
+                {(paymentSubmitted || paymentComplete) && (
+                  <div className={`${multiHop.payLiveStatus} ${paymentPending ? lesson.waitingBanner : ''}`} role="status" aria-live="polite">
+                    <ResultHeading
+                      heading="h4"
+                      title={
+                        paymentComplete
+                          ? 'Payment completed'
+                          : paymentFailed
+                            ? 'Payment failed'
+                            : paymentStatus === 'Success'
+                              ? 'Sender confirmed · waiting for Receiver C'
+                              : 'Routing payment through Bottle…'
+                      }
+                      tone={paymentComplete ? 'success' : paymentFailed ? 'error' : 'pending'}
+                    />
+                    {!paymentComplete && (
+                      <p className={lesson.feedback} style={{ margin: 0 }}>
+                        {paymentError ||
+                          (paymentStatus === 'Success'
+                            ? 'Sender A reported Success. Waiting for Receiver C’s invoice status to reach Paid.'
+                            : 'Polling Sender A (get_payment) and Receiver C (get_invoice) every 2 seconds.')}
+                      </p>
+                    )}
+                    {paymentFailed && rawPaymentError && (
+                      <p className={styles.paymentError} role="alert" style={{ margin: 0 }}>
+                        <strong>Fiber error: </strong>{rawPaymentError}
+                      </p>
+                    )}
+                  </div>
+                )}
+                <div className={lesson.actions}>
+                  {!paymentSubmitted && !invoiceExpired && (
+                    <button
+                      className={lesson.primary}
+                      type="button"
+                      disabled={!paymentRecoveryReady || Boolean(paymentRecoveryError) || restoreBlocked || !routeReady || !generatedInvoice || paymentPending || Boolean(sender.busy)}
+                      onClick={() => void payInvoice()}
+                    >
+                      Send payment
+                    </button>
+                  )}
+                  {paymentPending && (
+                    <button
+                      className={lesson.primary}
+                      type="button"
+                      disabled={busy}
+                      onClick={() => void checkPayment()}
+                    >
+                      {checkingStatus ? 'Checking…' : 'Check payment status'}
+                    </button>
+                  )}
+                  {paymentComplete && (
+                    <a className={lesson.resultLink} href="#outcome">View full receipt ↓</a>
+                  )}
+                  {(invoiceExpired || paymentFailed) && !paymentPending && (
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() => resetInvoice(true)}
+                    >
+                      Create a new invoice
+                    </button>
+                  )}
+                </div>
+                <LiveRpcInspector
+                  className={multiHop.rpcInspector}
+                  method="send_payment"
+                  request={{
+                    invoice: generatedInvoice,
+                    trampoline_hops: [bottlePeer.pubkey],
+                    max_fee_amount: maxRoutingFeeHex,
+                  }}
+                  response={
+                    paymentSubmitted || paymentComplete
+                      ? {
+                          status: paymentStatus,
+                          payment_hash: paymentHash,
+                          ...(paymentFee !== undefined ? { fee: paymentFee } : {}),
+                          ...(route.length > 0 ? { route_hops: route } : {}),
+                          ...(rawPaymentError ? { failed_error: rawPaymentError } : {}),
+                        }
+                      : undefined
+                  }
+                />
+                {invoiceExpired && !paymentSubmitted && (
+                  <p className={lesson.prerequisiteHint}>
+                    This invoice is {invoiceStatus.toLowerCase()}. Create a new invoice to continue.
+                  </p>
+                )}
+                {!paymentSubmitted && restoreBlocked && !routePrerequisite && (
+                  <p className={lesson.prerequisiteHint}>
+                    <a href="#liquidity">Wait for the return payment check to finish before paying.</a>
+                  </p>
+                )}
+                {!paymentSubmitted && routePrerequisite && (
+                  <p className={lesson.prerequisiteHint}>
+                    <a href={routePrerequisite.href}>{routePrerequisite.label}</a>
+                  </p>
+                )}
+              </div>
+            ) : (
+              <p className={lesson.prerequisiteHint}>
+                <a href="#invoice">Create an invoice on Receiver C before sending payment.</a>
+              </p>
+            )}
+            {sender.error && !paymentSubmitted && (
+              <p className={styles.paymentError} role="alert">{sender.error}</p>
+            )}
+          </div>
+        </div>
+        <LessonCode codeFiles={codeFiles} files={['route']} />
+      </section>
+
+      <section className={lesson.section} id="outcome" aria-labelledby="outcome-step-title">
+        <h2 id="outcome-step-title">Confirm both ends</h2>
+
+        <div className={lesson.subsection} id="confirm">
+          <h3 id="confirm-title">Sender success and a paid invoice complete the flow</h3>
+          <p>
+            Before submitting a payment, the controller saves the invoice, amount, and payment hash so a page reload resumes status checks without sending a duplicate payment. After submission, it polls <strong>Sender A</strong> with <code>getPayment()</code> and <strong>Receiver C</strong> with <code>getInvoice()</code> every two seconds.
+          </p>
+          <p>
+            <code>multiHopPaymentOutcome()</code> reports completion only when Sender A’s payment status is <code>Success</code> and Receiver C’s invoice status is <code>Paid</code>. The payment hash identifies the payment for lookup—it is not standalone proof of receipt.
+          </p>
+
+          <div className={lesson.experiment} aria-live="polite" aria-label="Multi-hop payment outcome">
+            {paymentSubmitted || paymentComplete ? (
+              <div className={lesson.result}>
+                <div role="status" className={paymentPending ? lesson.waitingBanner : undefined}>
+                  <ResultHeading
+                    heading="h4"
+                    title={
+                      paymentComplete
+                        ? 'Payment completed'
+                        : paymentFailed
+                          ? 'Payment failed'
+                          : 'Payment pending'
+                    }
+                    tone={paymentComplete ? 'success' : paymentFailed ? 'error' : 'pending'}
+                  />
+                </div>
+                {!paymentComplete && (
+                  <p className={lesson.feedback}>
+                    {paymentError ||
+                      (paymentStatus === 'Success'
+                        ? 'Sender A has sent the payment. Waiting for Receiver C to confirm receipt.'
+                        : 'Your payment is being routed to Receiver C. Keep this page open while we check its status.')}
+                  </p>
+                )}
+                {paymentFailed && rawPaymentError && (
+                  <p className={styles.paymentError} role="alert">
+                    <strong>Fiber error: </strong>{rawPaymentError}
+                  </p>
+                )}
+                <dl className={`${styles.multiHopOutcomeFacts} ${lesson.resultFacts} ${multiHop.outcomeFactsWide}`} aria-label="Payment receipt">
+                  <div className={styles.multiHopOutcomeAmount}>
+                    <dt>{paymentComplete ? 'Amount received' : 'Payment amount'}</dt>
+                    <dd>{invoiceAmount} <span>CKB</span></dd>
+                  </div>
+                  <div>
+                    <dt>Routing fee</dt>
+                    <dd>
+                      Actual:{' '}
+                      {paymentComplete
+                        ? paymentFee !== undefined
+                          ? `${hexToCkb(paymentFee)} CKB`
+                          : 'Unavailable'
+                        : paymentFailed
+                          ? 'Unavailable'
+                          : 'Pending'}{' '}
+                      · Max: 1 CKB
+                    </dd>
+                  </div>
+                  <div>
+                    <dt>Payment flow</dt>
+                    <dd className={multiHop.flowTrail}>
+                      <span>Sender A</span>
+                      <i aria-hidden="true">→</i>
+                      <span>Bottle B</span>
+                      <i aria-hidden="true">→</i>
+                      <span>Receiver C</span>
+                    </dd>
+                  </div>
+                  <div>
+                    <dt>Sender status</dt>
+                    <dd
+                      className={lesson.resultStatus}
+                      data-tone={paymentStatus === 'Success' ? 'success' : paymentStatus === 'Failed' ? 'error' : 'pending'}
+                    >
+                      {paymentStatus}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt>Invoice status</dt>
+                    <dd className={lesson.resultStatus} data-tone={invoiceTone}>{invoiceStatus}</dd>
+                  </div>
+                </dl>
+                {route.length > 0 && (
+                  <div className={lesson.resultValue}>
+                    <span className={lesson.nodeCardLabel}>Reported route hops</span>
+                    <ol className={multiHop.hopList}>
+                      {route.map((pubkey, index) => (
+                        <li key={`${pubkey}-${index}`} title={pubkey}>
+                          H{index + 1}: {shorten(pubkey, 10, 8)}
+                        </li>
+                      ))}
+                    </ol>
+                  </div>
+                )}
+                {paymentComplete && paymentHash && (
+                  <ResultValue label="Payment hash" value={paymentHash} copyLabel="Copy payment hash" />
+                )}
+                <div className={lesson.actions}>
+                  {paymentPending && (
+                    <button
+                      className={lesson.primary}
+                      type="button"
+                      disabled={busy}
+                      onClick={() => void checkPayment()}
+                    >
+                      {checkingStatus ? 'Checking…' : 'Check payment status'}
+                    </button>
+                  )}
+                  {!paymentPending && (
+                    <button
+                      className={paymentFailed ? lesson.primary : undefined}
+                      type="button"
+                      disabled={busy}
+                      onClick={() => resetInvoice(true)}
+                    >
+                      Create another invoice
+                    </button>
+                  )}
+                </div>
+                {paymentFailed && (
+                  <p className={lesson.prerequisiteHint}>
+                    Create another invoice to try again with a new payment hash.
+                  </p>
+                )}
+                {paymentHash && (
+                  <LiveRpcInspector
+                    className={multiHop.rpcInspector}
+                    method="get_payment + get_invoice"
+                    request={{ payment_hash: paymentHash }}
+                    response={{
+                      sender_get_payment: {
+                        status: paymentStatus,
+                        ...(paymentFee !== undefined ? { fee: paymentFee } : {}),
+                        ...(route.length > 0 ? { route_hops: route } : {}),
+                        ...(rawPaymentError ? { failed_error: rawPaymentError } : {}),
+                      },
+                      receiver_get_invoice: {
+                        status: invoiceStatus,
+                      },
+                    }}
+                  />
+                )}
+              </div>
+            ) : (
+              <p className={lesson.prerequisiteHint}>
+                <a href="#pay">Send the payment from Sender A to observe both ends settle.</a>
+              </p>
+            )}
+          </div>
+
+          <details className={`${lesson.supportingDetails} ${lesson.stageDetails}`}>
+            <summary id="invoice-statuses-summary">What do Fiber’s five CkbInvoiceStatus values mean?</summary>
+            <div className={lesson.stageTableWrap}>
+              <table className={`${lesson.stageTable} ${multiHop.statusTable}`} aria-labelledby="invoice-statuses-summary">
+                <thead>
+                  <tr>
+                    <th scope="col">Status</th>
+                    <th scope="col">Meaning</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr><th scope="row"><code>Open</code></th><td>The invoice is awaiting payment and can be paid.</td></tr>
+                  <tr><th scope="row"><code>Received</code></th><td>A payment has arrived but has not settled yet.</td></tr>
+                  <tr><th scope="row"><code>Paid</code></th><td>The payment has settled and the invoice is paid.</td></tr>
+                  <tr><th scope="row"><code>Cancelled</code></th><td>The invoice has been cancelled and can no longer be paid.</td></tr>
+                  <tr><th scope="row"><code>Expired</code></th><td>The invoice’s expiry time has passed. Create a new invoice to request payment.</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </details>
+
+          <Callout type="info" title="If the payment does not complete" className={lesson.fundingTip}>
+            <p>
+              If the route has insufficient liquidity, try a smaller amount or <a className={lesson.resultLink} href="#liquidity">restore receiving liquidity</a>—either channel can limit the payment. If the invoice has expired, create another one. If waiting times out, check the existing payment’s status before submitting another payment: a timeout alone does not establish that the payment failed.
+            </p>
+          </Callout>
+
+          <LessonCode codeFiles={codeFiles} files={['status']} />
         </div>
 
-        <aside className={`${styles.eventPanel} ${styles.multiHopEvents}`} aria-label="Runtime events and results">
-          <div className={`${styles.eventPanelHeader} ${styles.multiHopDesktopEventHeader}`}><span>Runtime events and results</span><i className={styles.liveDot} /></div>
-          <button aria-controls="multi-hop-event-body" aria-expanded={mobileEventsExpanded} className={`${styles.eventPanelHeader} ${styles.mobileEventToggle}`} onClick={() => setMobileEventsExpanded((expanded) => !expanded)} type="button">
-            <span>Runtime events and results</span><span aria-hidden="true">{mobileEventsExpanded ? '−' : '+'}</span>
-          </button>
-          <div className={styles.multiHopEventBody} data-expanded={mobileEventsExpanded} id="multi-hop-event-body">
-          <div className={styles.multiHopRoute} aria-label="Channels connecting Node A to Bottle and Bottle to Node C"><b>Node A</b><span className={styles.multiHopChannelConnector} aria-hidden="true" /><b>Bottle</b><span className={styles.multiHopChannelConnector} aria-hidden="true" /><b>Node C</b></div>
-          <div className={styles.eventList} aria-live="polite">
-            <div className={sender.nodeInfo ? styles.eventConnected : undefined}><time>A</time><code>sender</code><span>{sender.nodeInfo ? sender.nodeState : 'Node not started'}</span></div>
-            <div className={receiver.nodeInfo ? styles.eventConnected : undefined}><time>C</time><code>receiver</code><span>{receiver.nodeInfo ? receiver.nodeState : 'Node not started'}</span></div>
-            <div><time>A</time><code>A-B channel</code><span>{channelStateLabel(senderChannel?.state.state_name)}</span></div>
-            <div><time>C</time><code>C-B channel</code><span>{channelStateLabel(receiverChannel?.state.state_name)}</span></div>
-            <div><time>INV</time><code>invoice</code><span>{invoiceStatus}</span></div>
-            <div className={paymentStatus === 'Success' ? styles.eventConnected : paymentStatus === 'Failed' ? styles.eventError : undefined}><time>PAY</time><code>payment</code><span>{paymentStatus}</span></div>
-            {route.map((pubkey, index) => <div key={`${pubkey}-${index}`}><time>H{index + 1}</time><code>route_hop</code><span>{shorten(pubkey)}</span></div>)}
-            {events.map((event, index) => <div key={`${event}-${index}`}><time>{String(index + 1).padStart(2, '0')}</time><code>event</code><span>{event}</span></div>)}
-            {(sender.error || receiver.error || paymentError) && <div className={styles.eventError}><time>!</time><code>error</code><span>{paymentError || receiver.error || (paymentSubmitted ? paymentFailureMessage(sender.error) : sender.error)}</span></div>}
-            {!paymentComplete && rawPaymentError && <div className={styles.eventError}><time>!</time><code>fiber_error</code><span>{rawPaymentError}</span></div>}
+        <div className={lesson.subsection} id="check">
+          <h3 id="check-title">What limits a multi-hop payment?</h3>
+          <div className={lesson.experiment}>
+            <fieldset className={lesson.knowledgeCheck}>
+              <legend>
+                Sender A has {nodeSpendable} CKB outbound to Bottle B, and Bottle B has {bottleSpendable} CKB toward Receiver C. What determines the maximum invoice Sender A can pay to Receiver C?
+              </legend>
+              <label>
+                <input
+                  type="radio"
+                  name="route-limit"
+                  value="both"
+                  checked={liquidityAnswer === 'both'}
+                  onChange={() => { setLiquidityAnswer('both'); setLiquidityChecked(false); }}
+                />
+                The smaller of Sender A’s outbound balance (minus routing fees) and Bottle B’s balance toward Receiver C
+              </label>
+              <label>
+                <input
+                  type="radio"
+                  name="route-limit"
+                  value="sender"
+                  checked={liquidityAnswer === 'sender'}
+                  onChange={() => { setLiquidityAnswer('sender'); setLiquidityChecked(false); }}
+                />
+                Only Sender A’s {nodeSpendable} CKB outbound balance
+              </label>
+            </fieldset>
+            <button
+              className={lesson.primary}
+              disabled={!liquidityAnswer}
+              onClick={() => setLiquidityChecked(true)}
+              type="button"
+            >
+              Check answer
+            </button>
+            {liquidityChecked && (
+              <p className={lesson.feedback} role="status">
+                {liquidityAnswer === 'both'
+                  ? 'Correct. Bottle must forward from its own balance on B–C, so the bottleneck hop caps the route.'
+                  : `Try again. Even if A has ${nodeSpendable} CKB outbound, Bottle can only forward up to its own available balance on B–C (${bottleSpendable} CKB).`}
+              </p>
+            )}
           </div>
-          </div>
-        </aside>
-      </div>
-    </div>
-  );
+        </div>
+      </section>
 
-  return (
-    <RoutingTutorialFrame
-      article={article}
-      codeFiles={codeFiles}
-      tutorialId="multi-hop-invoice"
-      defaultFile="demo"
-      demoDescription="You control Sender A and Receiver C in this browser. Bottle B is the public node that forwards payments between them."
-      demoTitle="Send a Multi-Hop Invoice Payment"
-      demoFirst
-      walkthroughDescription="Follow the live source that prepares two nodes, creates an invoice, and confirms a payment through Bottle."
-      downloadHref="/downloads/fiber-multi-hop-invoice.zip"
-      liveDemo={liveDemo}
-      sectionCode={sectionCode}
-    />
+      <section className={lesson.section} id="build-your-own" aria-labelledby="build-your-own-title">
+        <h2 id="build-your-own-title">Build your own multi-hop payment app</h2>
+        <p>
+          Use the standalone Testnet starter project as a starting point for your own multi-hop payment flow. It wires two browser Fiber nodes, channel management, invoice creation, and trampoline routing through Bottle.
+        </p>
+        <ul className={lesson.starterIdeas}>
+          <li><strong>Build a merchant checkout.</strong> Generate a fresh Testnet invoice per order and watch <code>getInvoice()</code> flip to <code>Paid</code> before fulfilling.</li>
+          <li><strong>Add a QR code handoff.</strong> Render the <code>fibt...</code> invoice as a QR code so a separate browser or wallet can pay it across public hops.</li>
+          <li><strong>Automate liquidity rebalancing.</strong> Monitor B–C inbound capacity and trigger a reverse payment whenever receiving liquidity drops below a threshold.</li>
+        </ul>
+        <p>
+          <a className={lesson.starterDownload} href="/downloads/fiber-multi-hop-invoice.zip" download>
+            Download the starter project
+          </a>
+          , extract it, open the <code>multi-hop-invoice</code> directory, and run <code>npm install</code> followed by <code>npm run dev</code> to open it at <code>http://localhost:3000</code>.
+        </p>
+      </section>
+    </LessonShell>
   );
 }

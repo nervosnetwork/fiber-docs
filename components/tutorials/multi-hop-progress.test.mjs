@@ -142,3 +142,46 @@ test('reports depleted liquidity before invalid amounts, identifying the blocked
   }
   assert.match(invoiceAmountError('0', '24824500000', '15100000000'), /positive amount/);
 });
+
+test('return-payment hints identify C as the payer and A as the recipient', () => {
+  const returning = { payer: 'Receiver C', payee: 'Sender A' };
+  assert.match(invoiceAmountError('1', 0n, 200000000n, returning), /^Receiver C has no/);
+  assert.match(invoiceAmountError('1', 200000000n, 0n, returning), /forward payments to Sender A/);
+  assert.match(invoiceAmountError('2', 200000000n, 200000000n, returning), /on Receiver C’s side/);
+});
+
+test('a smaller hold invoice fits after accounting for pending transfers and the fee budget', () => {
+  const outbound = progress.availableChannelBalance('600000000', '200000000');
+  const inbound = progress.availableChannelBalance('500000000', '100000000');
+  const roles = { payer: 'Payer A' };
+  assert.match(invoiceAmountError('4', outbound, inbound, roles), /3 CKB.*Payer A/);
+  assert.equal(invoiceAmountError('3', outbound, inbound, roles), '');
+});
+
+const solverChannel = {
+  state: { state_name: 'CHANNEL_READY' }, enabled: true,
+  local_balance: '40000000000', offered_tlc_balance: '0',
+  remote_balance: '15000000000', received_tlc_balance: '0',
+};
+const fee = 100_000_000n;
+
+test('a verified result needs no preparation payment when Bottle can forward the fee', () => {
+  for (const remote_balance of ['15000000000', '100000000']) {
+    const plan = progress.inboundTransferPlan({ ...solverChannel, local_balance: '0', remote_balance }, fee);
+    assert.equal(plan.amount, 0n);
+    assert.equal(plan.canSend, false);
+  }
+});
+
+test('only move the missing inbound balance and exclude amounts already in flight', () => {
+  const low = { ...solverChannel, remote_balance: '75000000', received_tlc_balance: '25000000' };
+  const plan = progress.inboundTransferPlan(low, fee);
+  assert.equal(plan.amount, 50_000_000n);
+  assert.equal(plan.canSend, true);
+  for (const change of [{ local_balance: '0' }, { offered_tlc_balance: low.local_balance },
+    { enabled: false }, { is_one_way: true, is_acceptor: true }, { funding_udt_type_script: {} },
+    { state: { state_name: 'AWAITING_CHANNEL_READY' } }, { received_tlc_balance: undefined }]) {
+    assert.ok(!progress.inboundTransferPlan({ ...low, ...change }, fee)?.canSend);
+  }
+  assert.equal(progress.inboundTransferPlan(low, fee, 5n * fee).amount, 5n * fee);
+});

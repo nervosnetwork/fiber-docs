@@ -13,6 +13,12 @@ import { VersionBadge } from "@/components/VersionBadge";
 import { FiberWasmQuickstart } from "@/components/tutorials/fiber-wasm-quickstart";
 import { FiberChannelPaymentTutorial } from "@/components/tutorials/fiber-channel-payment";
 import { FiberMultiHopInvoiceTutorial } from "@/components/tutorials/fiber-multi-hop-invoice";
+import {
+  getCwbtcSnippets,
+  getHoldInvoiceSnippets,
+  getMultiHopSnippets,
+  getVerifiedResultSnippets,
+} from "@/lib/tutorial-snippets";
 import { FiberUnidirectionalChannelTutorial } from "@/components/tutorials/fiber-unidirectional-channel";
 import { FiberHoldInvoiceTutorial, FiberVerifiedResultPaymentTutorial } from "@/components/tutorials/fiber-hold-invoice";
 import { FiberEncryptedDataPaymentTutorial } from "@/components/tutorials/fiber-encrypted-data-payment";
@@ -82,7 +88,7 @@ export default async function Page(props: {
           type="application/ld+json"
           dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }}
         />
-        <FiberMultiHopInvoiceTutorial />
+        <FiberMultiHopInvoiceTutorial codeFiles={getMultiHopSnippets()} />
       </>
     );
   }
@@ -100,7 +106,7 @@ export default async function Page(props: {
   }
 
   if (slug === "build/hold-invoice") {
-    return <><script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }} /><FiberHoldInvoiceTutorial /></>;
+    return <><script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }} /><FiberHoldInvoiceTutorial codeFiles={getHoldInvoiceSnippets()} /></>;
   }
 
   if (slug === "build/encrypted-data-payment") {
@@ -108,11 +114,11 @@ export default async function Page(props: {
   }
 
   if (slug === "build/verified-result-payment") {
-    return <><script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }} /><FiberVerifiedResultPaymentTutorial /></>;
+    return <><script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }} /><FiberVerifiedResultPaymentTutorial codeFiles={getVerifiedResultSnippets()} /></>;
   }
 
   if (slug === "build/cwbtc-payment") {
-    return <><script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }} /><FiberCwbtcPaymentTutorial /></>;
+    return <><script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }} /><FiberCwbtcPaymentTutorial codeFiles={getCwbtcSnippets()} /></>;
   }
 
   if (slug === "build/close-channel") {

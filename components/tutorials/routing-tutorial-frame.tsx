@@ -15,6 +15,7 @@ import { liveTutorials } from './tutorial-registry';
 import { MobileTutorialPicker } from './mobile-tutorial-picker';
 
 export type RoutingCodeFile = {
+  starter?: { path: string; symbol: string };
   id: string;
   label: string;
   language: string;
@@ -276,6 +277,7 @@ export function RoutingTutorialFrame({
   downloadHref,
   demoTitle,
   demoDescription,
+  continuation,
   liveDemo,
   demoFirst = false,
   walkthroughDescription = 'See how the result rules, Hold Invoice, and payment decision map to the Fiber SDK calls used by the demo.',
@@ -288,6 +290,7 @@ export function RoutingTutorialFrame({
   downloadHref: string;
   demoTitle: string;
   demoDescription: string;
+  continuation?: ReactNode;
   liveDemo: ReactNode;
   demoFirst?: boolean;
   walkthroughDescription?: string;
@@ -299,6 +302,7 @@ export function RoutingTutorialFrame({
   const articleRef = useRef<HTMLDivElement | null>(null);
   const [activeSection, setActiveSection] = useState('intro');
   const [articleProgress, setArticleProgress] = useState(0);
+  const [articleAtBottom, setArticleAtBottom] = useState(false);
   const [liveDemoActive, setLiveDemoActive] = useState(false);
   const [activeFile, setActiveFile] = useState(defaultFile);
   const [codeFocus, setCodeFocus] = useState<RoutingCodeFocus | null>(null);
@@ -330,6 +334,10 @@ export function RoutingTutorialFrame({
         articleElement.querySelectorAll<HTMLElement>('[data-tutorial-section]'),
       );
       const maxScroll = articleElement.scrollHeight - articleElement.clientHeight;
+      if (demoFirst) {
+        // Allow for the footer taking up space when it first appears.
+        setArticleAtBottom(shown => maxScroll - articleElement.scrollTop <= (shown ? 72 : 2));
+      }
       setArticleProgress(
         maxScroll <= 0
           ? 1
@@ -350,7 +358,7 @@ export function RoutingTutorialFrame({
     onScroll();
     articleElement.addEventListener('scroll', onScroll, { passive: true });
     return () => articleElement.removeEventListener('scroll', onScroll);
-  }, [syncToSection]);
+  }, [demoFirst, syncToSection]);
 
   useEffect(() => {
     articleRef.current
@@ -430,7 +438,9 @@ export function RoutingTutorialFrame({
       <RoutingCodeBlock file={currentFile} focus={codeFocus} />
       <div className={styles.codeMeta}>
         <span>
-          {currentFile.label} <i>{currentFile.language}</i>
+          {currentFile.starter
+            ? `Starter · ${currentFile.starter.path} · ${currentFile.starter.symbol}`
+            : currentFile.label} <i>{currentFile.language}</i>
         </span>
         <button
           aria-label={
@@ -447,13 +457,13 @@ export function RoutingTutorialFrame({
             src={copied ? '/icon-checkmark.svg' : '/icon-copy.svg'}
             width={18}
           />
-          {copied ? 'Copied' : 'Copy file'}
+          {copied ? 'Copied' : currentFile.starter ? 'Copy example' : 'Copy file'}
         </button>
       </div>
     </section>
   );
 
-  const footer = <TutorialFooter currentTutorialIndex={currentTutorialIndex} />;
+  const footer = <TutorialFooter currentTutorialIndex={currentTutorialIndex} className={demoFirst ? styles.walkthroughFooter : undefined} />;
 
   return (
     <div
@@ -473,12 +483,13 @@ export function RoutingTutorialFrame({
 
       {demoFirst ? (
         <>
-          <section className={`${styles.liveDemo} ${styles.channelLiveDemo}`} ref={demoRef}>
+          <section className={styles.channelLiveDemo} ref={demoRef}>
             <div className={styles.liveDemoHeading}>
               <div>
-                <span>Interactive tutorial · About 30 minutes</span>
+                <span>Interactive tutorial · {tutorials[currentTutorialIndex].duration}</span>
                 <h1>{demoTitle}</h1>
                 <p>{demoDescription}</p>
+                {continuation && <p className={styles.continuationNote}>{continuation}</p>}
               </div>
             </div>
             {liveDemo}
@@ -496,7 +507,7 @@ export function RoutingTutorialFrame({
               {articlePanel}
               {codePanel}
             </div>
-            {footer}
+            {articleAtBottom && footer}
           </section>
         </>
       ) : (

@@ -1,3 +1,5 @@
+import type { Channel } from '@fiber-pay/sdk/browser';
+
 export function channelStateLabel(state?: string) {
   if (!state) return 'Not opened';
   return state.replace(/([a-z0-9])([A-Z])/g, '$1_$2').toUpperCase();
@@ -46,12 +48,15 @@ export function multiHopStep(state: {
   return state.setupReady ? 1 : 0;
 }
 
+// #region payment-outcome
 export function multiHopPaymentOutcome(paymentStatus: string, invoiceStatus: string) {
   if (paymentStatus === 'Success' && invoiceStatus === 'Paid') return 'success';
   if (paymentStatus === 'Failed') return 'failed';
   return 'pending';
 }
+// #endregion
 
+// #region route-liquidity
 export function availableChannelBalance(balance: string | undefined, pending: string | undefined) {
   if (balance === undefined || pending === undefined) return undefined;
   const available = BigInt(balance) - BigInt(pending);
@@ -68,23 +73,25 @@ export function maximumInvoiceAmount(
   const maximum = senderMaximum < inboundMaximum ? senderMaximum : inboundMaximum;
   return maximum > 0n ? maximum : 0n;
 }
+// #endregion
 
 export function invoiceAmountError(
   amount: string,
   senderAvailable: string | bigint | undefined,
   receiverAvailable: string | bigint | undefined,
+  { payer = 'Sender A', payee = 'Receiver C' } = {},
 ) {
-  if (senderAvailable !== undefined && BigInt(senderAvailable) <= 0n) {
-    return 'Sender A has no remaining liquidity to send payments to Bottle B. Replenish liquidity before creating another invoice.';
-  }
-  if (receiverAvailable !== undefined && BigInt(receiverAvailable) <= 0n) {
-    return 'Bottle B has no remaining liquidity to forward payments to Receiver C. Replenish receiving liquidity before creating another invoice.';
-  }
-  if (senderAvailable !== undefined && BigInt(senderAvailable) <= 100_000_000n) {
-    return 'Sender A has insufficient liquidity to send a payment to Bottle B while reserving 1 CKB for routing fees.';
-  }
   const maximum = maximumInvoiceAmount(senderAvailable, receiverAvailable);
   if (maximum === undefined) return 'Wait for both channels’ liquidity to be available before creating an invoice.';
+  if (senderAvailable !== undefined && BigInt(senderAvailable) <= 0n) {
+    return `${payer} has no remaining liquidity to send payments to Bottle B. Replenish liquidity before creating another invoice.`;
+  }
+  if (receiverAvailable !== undefined && BigInt(receiverAvailable) <= 0n) {
+    return `Bottle B has no remaining liquidity to forward payments to ${payee}. Replenish receiving liquidity before creating another invoice.`;
+  }
+  if (senderAvailable !== undefined && BigInt(senderAvailable) <= 100_000_000n) {
+    return `${payer} has insufficient liquidity to send a payment to Bottle B while reserving 1 CKB for routing fees.`;
+  }
   const value = amount.trim();
   const invalidAmount = 'Enter a positive amount with up to 8 decimal places.';
   if (!/^\d+(\.\d{1,8})?$/.test(value)) return invalidAmount;
@@ -94,7 +101,7 @@ export function invoiceAmountError(
   if (shannons > maximum) {
     const decimals = (maximum % 100_000_000n).toString().padStart(8, '0').replace(/0+$/, '');
     const formattedMaximum = `${maximum / 100_000_000n}${decimals ? `.${decimals}` : ''}`;
-    return `Enter no more than ${formattedMaximum} CKB. This limit accounts for both channels and leaves 1 CKB on Sender A’s side for routing fees.`;
+    return `Enter no more than ${formattedMaximum} CKB. This limit accounts for both channels and leaves 1 CKB on ${payer}’s side for routing fees.`;
   }
   return '';
 }
@@ -122,4 +129,21 @@ export function paymentFailureMessage(error: string) {
     return 'A payment route could not be found. Check that both channels are ready and have enough liquidity, then try again.';
   }
   return 'The payment could not be completed. Check the node connections and channel balances, then try again.';
+}
+
+// The receiving node can move balance to its peer only from its own spendable side.
+export function inboundTransferPlan(
+  channel: Channel | undefined,
+  required: bigint,
+  fixedAmount?: bigint,
+) {
+  if (!channel || !isMultiHopChannelReady(channel.state.state_name) || channel.funding_udt_type_script) return;
+  const inbound = availableChannelBalance(channel.remote_balance, channel.received_tlc_balance);
+  const outbound = availableChannelBalance(channel.local_balance, channel.offered_tlc_balance);
+  if (inbound === undefined || outbound === undefined) return;
+  const shortfall = required > inbound ? required - inbound : 0n;
+  const amount = fixedAmount ?? shortfall;
+  const canSend = amount > 0n && outbound >= amount && channel.enabled !== false &&
+    !(channel.is_one_way && channel.is_acceptor);
+  return { inbound, outbound, amount, canSend };
 }

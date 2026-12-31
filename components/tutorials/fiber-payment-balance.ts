@@ -17,3 +17,15 @@ export async function waitForChannelBalance(
   } while (Date.now() <= deadline);
   return undefined;
 }
+
+type ChannelSnapshot = Pick<Channel, 'channel_id' | 'local_balance' | 'remote_balance'>;
+
+export function matchesDirectTransfer(
+  before: ChannelSnapshot | null,
+  current: ChannelSnapshot | undefined,
+  amount: bigint | undefined,
+): boolean {
+  if (!before || !current || before.channel_id !== current.channel_id || amount === undefined || amount <= 0n) return false;
+  return BigInt(before.local_balance) - BigInt(current.local_balance) === amount &&
+    BigInt(current.remote_balance) - BigInt(before.remote_balance) === amount;
+}

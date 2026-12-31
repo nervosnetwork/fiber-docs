@@ -1,158 +1,294 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import Link from 'next/link';
+import { useEffect, useState } from 'react';
 import type { Channel } from '@fiber-pay/sdk/browser';
-import { type RoutingCodeFile, type RoutingCodeFocus, RoutingTutorialFrame } from './routing-tutorial-frame';
-import { bottlePeer, ckbToHex, hexToCkb, samePubkey, shorten, useFiberRoutingNode } from './fiber-routing-runtime';
-import { ChannelProgress, findMatchingChannel, isChannelReady, normalizedChannelState, progressFromChannelState, type ChannelProgressStage } from './fiber-tutorial-utils';
+import { RoutingTutorialFrame, type RoutingCodeFile, type RoutingCodeFocus } from './routing-tutorial-frame';
+import { bottlePeer, hexToCkb, shorten } from './fiber-routing-runtime';
+import { progressFromChannelState } from './channel-state';
+import { useChannelClose, useBalanceBeforeClose } from './use-channel-close';
+import { earlierSenderKey, hasProfile } from './multi-hop-setup';
+import { fundingTransactionHash, oneWayProfileKey } from './channel-recovery';
+import { ActionHint, ChannelDetails, ChannelTimeline, DemoSteps, PaymentStatusGrid, RefreshIcon } from './channel-demo';
+import { CopyIconButton } from './copy-icon-button';
 import styles from './fiber-wasm-quickstart.module.css';
+import closeStyles from './close-channel.module.css';
 
-const codeFiles: RoutingCodeFile[] = [
-  { id: 'channels', label: 'lib/channels.ts', language: 'typescript', code: `export async function listEveryChannel(node) {
-  return node.listChannels({ include_closed: true });
+const downloadHref = '/downloads/fiber-close-channel.zip';
+const profiles = [
+  { key: earlierSenderKey, name: 'Two-way channel', source: 'Open a Fiber Channel and Send a Payment' },
+  { key: oneWayProfileKey, name: 'One-way channel', source: 'Open a Unidirectional Fiber Channel' },
+];
+type Profile = typeof profiles[number];
+
+export function FiberCloseChannelTutorial() {
+  const [saved, setSaved] = useState<Profile[]>();
+  const [choice, setChoice] = useState<Profile>();
+  useEffect(() => {
+    const found = profiles.filter(profile => hasProfile(window.localStorage, profile.key));
+    setSaved(found);
+    const lastSource = localStorage.getItem('fiber-docs:close-source');
+    setChoice(found.find(profile => profile.key === lastSource) ?? found[0]);
+  }, []);
+  const profile = choice ?? profiles[1];
+  return (
+    <RoutingTutorialFrame
+      demoFirst
+      tutorialId="close-channel"
+      demoTitle="Close a Fiber Channel and Recover Funds"
+      demoDescription="When you’re done making payments, close your channel with Bottle and see how much Testnet CKB returns to your funding address."
+      continuation={<>Use the same browser you used for <Link href="/docs/build/open-channel-payment">Open a Fiber Channel and Send a Payment</Link> or <Link href="/docs/build/unidirectional-channel">Open a Unidirectional Fiber Channel</Link>.</>}
+      liveDemo={<CloseDemo key={profile.key} profile={profile} saved={saved} onSelect={next => {
+        setChoice(next);
+        localStorage.setItem('fiber-docs:close-source', next.key);
+      }} />}
+      walkthroughDescription="Follow the SDK calls from finding a saved channel to checking the closing transaction on CKB."
+      article={<Walkthrough />}
+      codeFiles={codeFiles}
+      sectionCode={sectionCode}
+      defaultFile="restore"
+      downloadHref={downloadHref}
+    />
+  );
 }
 
-export function findRestorableChannel(channels, pubkey) {
-  return channels.find(channel =>
-    samePubkey(channel.pubkey, pubkey) &&
-    channel.is_one_way &&
-    !['CLOSED', 'SHUTTING_DOWN'].includes(channel.state.state_name)
+function CloseDemo({ profile, saved, onSelect }: {
+  profile: Profile;
+  saved?: Profile[];
+  onSelect: (profile: Profile) => void;
+}) {
+  const {
+    runtime, started, starting, nodeLabel, connected, channels, channel, stateLabel,
+    ready, closing, closed, pending, opening, needChannel, funded, needsPeer,
+    reviewing, blocked, recovered, recovery, setChosenId, setReview, open, close,
+  } = useChannelClose(profile.key, profile.key === oneWayProfileKey);
+  const { busy, address, balance, error } = runtime;
+
+  return (
+    <>
+      <DemoSteps steps={[
+        ['Start the node', 'Load saved channels.'],
+        ['Review the channel', 'Check your balance and address.'],
+        ['Close with Bottle', 'Confirm the shutdown request.'],
+        ['Verify recovery', 'Check the on-chain payment.'],
+      ]} />
+      <div className={styles.channelDemoSurface}>
+        <div className={styles.paymentPreviewStage}>
+          <div className={styles.paymentCard}>
+            <PaymentStatusGrid
+              node={[nodeLabel, starting ? styles.statusWaiting : started ? styles.statusSuccess : styles.statusIdle]}
+              peer={[connected ? 'Connected' : 'Offline', connected ? styles.statusSuccess : styles.statusIdle]}
+              channel={[stateLabel, ready || closed ? styles.statusSuccess : closing || pending ? styles.statusWaiting : styles.statusIdle]}
+              resultLabel="Recovery"
+              payment={recovered ? ['Confirmed', styles.statusSuccess] : closed || closing ? ['Pending', styles.statusWaiting] : ['Not started', styles.statusIdle]}
+            />
+            <div className={styles.paymentFlow}>
+              <div className={styles.paymentFlowNumber}>1</div>
+              <div className={styles.paymentFlowBody}>
+                <strong>{saved?.length ? 'Restore your browser node' : 'Prepare a browser node'}</strong>
+                {saved && saved.length > 1 && (
+                  <select className={closeStyles.select} aria-label="Saved browser node" value={profile.key}
+                    disabled={Boolean(busy) || opening || closing || reviewing} onChange={event => onSelect(saved[event.target.selectedIndex])}>
+                    {saved.map(item => <option key={item.key} value={item.key}>{item.name}</option>)}
+                  </select>
+                )}
+                <span>{!saved ? 'Checking this browser…' : saved.length ? profile.source : 'No saved node found. You can open a one-way channel here to try the full process.'}</span>
+              </div>
+              <button type="button" className={styles.startButton + ' ' + styles.demoAction + ' ' + styles.demoPrimaryAction}
+                disabled={!saved || started || Boolean(busy)}
+                onClick={runtime.isolationReady === false ? () => window.location.reload() : runtime.start}>
+                {runtime.isolationReady === false ? 'Reload to enable WASM' : starting ? 'Starting…' : started ? 'Node running' : saved?.length ? 'Restore node' : 'Start node'}
+              </button>
+            </div>
+            {started && (
+              <div className={styles.paymentFlow}>
+                <div className={styles.paymentFlowNumber}><RefreshIcon /></div>
+                <div className={styles.paymentFlowBody}>
+                  <strong>Funding address</strong>
+                  <div className={styles.addressLine}><code title={address}>{shorten(address, 14, 10)}</code><CopyIconButton value={address} label="Copy funding address" /></div>
+                  <span>On-chain balance · <b>{balance === null ? 'Checking…' : hexToCkb(balance) + ' CKB'}</b></span>
+                  {needChannel && !funded && <span>Copy this address to the faucet and request more than 500 Testnet CKB to cover funding and fees.</span>}
+                </div>
+                <div className={styles.fundingActions}>
+                  {needChannel && !funded && <a className={styles.demoAction + ' ' + styles.demoPrimaryAction} href="https://faucet.nervos.org" target="_blank" rel="noreferrer">Get CKB ↗</a>}
+                  <button className={styles.demoAction} disabled={Boolean(busy)} onClick={() => void runtime.run('refresh', runtime.refresh)}><RefreshIcon /> Refresh</button>
+                </div>
+              </div>
+            )}
+            <div className={styles.paymentFlow}>
+              <div className={styles.paymentFlowNumber}>2</div>
+              <div className={styles.paymentFlowBody}>
+                <strong>{needChannel ? 'Open a channel with Bottle' : 'Review your channel'}</strong>
+                {channels.length > 1 && (
+                  <select className={closeStyles.select} aria-label="Channel with Bottle" value={channel?.channel_id ?? ''}
+                    disabled={Boolean(busy) || reviewing || closing || pending} onChange={event => setChosenId(event.target.value)}>
+                    {channels.map(item => <option key={item.channel_id} value={item.channel_id}>{shorten(item.channel_id)} · {item.state.state_name}</option>)}
+                  </select>
+                )}
+                <span>{channel ? profile.name + ' · Bottle' : pending ? 'Opening a new channel…' : needChannel ? 'No matching channel found. You can open a ' + profile.name.toLowerCase() + ' with 500 Testnet CKB.' : started ? 'Checking the selected channel…' : 'Start your node to check for channels with Bottle.'}</span>
+                {channel && !closed && <span>Your balance · <b>{hexToCkb(channel.local_balance)} CKB</b></span>}
+              </div>
+              {needChannel && <button className={styles.channelButton + ' ' + styles.demoAction + ' ' + styles.demoPrimaryAction} disabled={!!busy || !funded} onClick={open}>Open 500 CKB channel</button>}
+              {needsPeer && <button className={styles.demoAction} disabled={!!busy} onClick={() => void runtime.connect(bottlePeer)}>Reconnect to Bottle</button>}
+            </div>
+            {pending && <ChannelTimeline state={channel?.state.state_name} />}
+            {channel && <ChannelDetails channelId={channel.channel_id} fundingTxHash={fundingTransactionHash(channel.channel_outpoint)} />}
+            <div className={styles.paymentFlow}>
+              <div className={styles.paymentFlowNumber}>3</div>
+              <div className={styles.paymentFlowBody}>
+                <strong>Close the channel</strong>
+                <span>{closed ? 'This channel is closed.' : closing ? 'Waiting for on-chain confirmation. Keep the node running.'
+                  : ready && blocked ? blocked : reviewing ? 'Confirm only if you’re done using this channel. You can’t reopen it.'
+                  : 'You and Bottle agree on the final balances. Once closed, this channel can no longer send payments.'}</span>
+              </div>
+              {reviewing && !blocked ? (
+                <div className={styles.compactActions}>
+                  <button className={styles.demoAction} disabled={!!busy} onClick={() => setReview(undefined)}>Go back</button>
+                  <button className={styles.demoAction + ' ' + styles.demoPrimaryAction} disabled={!!busy} onClick={close}>Confirm close</button>
+                </div>
+              ) : (
+                <ActionHint id="close-channel-requirement" label="Close channel" reason={closed || closing ? null : blocked}>
+                  <button className={styles.paymentButton + ' ' + styles.demoAction + ' ' + styles.demoPrimaryAction} disabled={Boolean(blocked || busy)}
+                    onClick={() => setReview(channel)}>
+                    {closed ? 'Closed' : closing ? 'Closing…' : busy === 'close channel' ? 'Submitting…' : 'Close channel'}
+                  </button>
+                </ActionHint>
+              )}
+            </div>
+            {error && <div role="alert" className={styles.paymentError}>{error}</div>}
+          </div>
+          <RecoveryPanel key={channel?.channel_id} channel={channel} closing={closing} closed={closed}
+            balance={balance} recovery={recovery} />
+        </div>
+      </div>
+    </>
   );
-}` },
-  { id: 'close', label: 'lib/close.ts', language: 'typescript', code: `export async function closeCooperatively(node, channel) {
+}
+
+function RecoveryPanel({ channel, closing, closed, balance, recovery }: {
+  channel?: Channel;
+  closing: boolean;
+  closed: boolean;
+  balance: bigint | null;
+  recovery: ReturnType<typeof useChannelClose>['recovery'];
+}) {
+  const before = useBalanceBeforeClose(channel?.channel_id, closing || closed);
+  const hash = recovery.hash;
+  const { amount, error } = recovery;
+  return (
+    <div className={styles.eventPanel}>
+      <div className={styles.eventPanelHeader}>
+        <span>4 · Verify recovery</span>
+        <i className={styles.liveDot + ' ' + (amount !== null ? styles.statusSuccess : closing || closed ? styles.statusWaiting : styles.statusIdle)} />
+      </div>
+      <div className={closeStyles.summary} aria-live="polite">
+        <span>Recovered to your address</span>
+        <strong>{amount !== null ? hexToCkb(amount) + ' CKB' : closed ? 'Checking transaction…' : closing ? 'Closing channel…' : 'Awaiting closure'}</strong>
+        <p>{error ?? (amount !== null ? progressFromChannelState(channel) === 'closing'
+          ? 'CKB confirmed the payout. Your Fiber node is still updating its channel status.'
+          : 'The closing transaction confirms this amount after fees.'
+          : closed ? 'The channel is closed. The transaction and wallet balance can take a little longer to appear.'
+          : closing ? 'Bottle and your node are settling the final balances on CKB.'
+          : 'Your share of the channel, including any unused reserve, returns to your funding address after fees.')}</p>
+      </div>
+      <div className={styles.eventList}>
+        <div><time>FIBER</time><code>Channel</code><span>{channel?.state.state_name ?? 'Waiting for node'}</span></div>
+        <div><time>CKB</time><code>Before close</code><span>{before !== null ? hexToCkb(before) + ' CKB' : closed || closing ? 'Unavailable' : channel && balance !== null ? hexToCkb(balance) + ' CKB' : 'Pending'}</span></div>
+        <div><time>CKB</time><code>After close</code><span>{closed && balance !== null && (before === null || balance !== before) ? hexToCkb(balance) + ' CKB' : 'Pending'}</span></div>
+      </div>
+      {hash && (
+        <div className={styles.paymentReceipt}>
+          <span>Closing transaction</span>
+          <div className={styles.copyableValue}>
+            <a href={'https://testnet.explorer.nervos.org/transaction/' + hash} target="_blank" rel="noreferrer" title={hash}>{shorten(hash, 14, 10)} ↗</a>
+            <CopyIconButton value={hash} label="Copy closing transaction hash" />
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+const codeFiles: RoutingCodeFile[] = [
+  { id: 'restore', label: 'Find a channel', language: 'typescript', code: `const { channels } = await node.listChannels({
+  include_closed: true,
+});
+
+const matches = channels.filter(channel =>
+  samePubkey(channel.pubkey, bottlePeer.pubkey) &&
+  !channel.funding_udt_type_script &&
+  Boolean(channel.is_one_way) === oneWay
+);` },
+  { id: 'close', label: 'Cooperative close', language: 'typescript', code: `const { default_funding_lock_script } = await node.nodeInfo();
+const before = await queryCkbBalance(default_funding_lock_script);
+
+// After the user reviews the channel and confirms:
+if (isChannelReady(channel) && !hasPendingPayments(channel)) {
   await node.shutdownChannel({
     channel_id: channel.channel_id,
     force: false,
   });
-}
-
-export async function waitForClosed(node, channelId) {
-  while (true) {
-    const { channels } = await node.listChannels({ include_closed: true });
-    const channel = channels.find(item => item.channel_id === channelId);
-    if (channel?.state.state_name === 'CLOSED') return channel;
-    await new Promise(resolve => setTimeout(resolve, 3_000));
-  }
 }` },
-  { id: 'balance', label: 'lib/recovery.ts', language: 'typescript', code: `export async function observeRecovery(node, channel) {
-  const before = await queryCkbBalance(node.fundingLockScript);
-  await closeCooperatively(node, channel);
-  const closed = await waitForClosed(node, channel.channel_id);
-  const after = await queryCkbBalance(node.fundingLockScript);
-  return {
-    before,
-    after,
-    recovered: after - before,
-    transaction: closed.shutdown_transaction_hash,
-  };
+  { id: 'confirm', label: 'Track shutdown', language: 'typescript', code: `// Run on each refresh until the channel is closed.
+const { channels } = await node.listChannels({
+  include_closed: true,
+});
+const current = channels.find(item =>
+  item.channel_id === selectedId
+);
+if (current?.state.state_name === 'CLOSED') {
+  return current.shutdown_transaction_hash;
 }` },
-  { id: 'app', label: 'app/close/page.tsx', language: 'tsx', code: `'use client';
-
-export default function CloseChannelPage() {
-  const [state, setState] = useState('CHANNEL_READY');
-  const [before, setBefore] = useState(null);
-  const [after, setAfter] = useState(null);
-
-  async function close() {
-    setBefore(await queryBalance());
-    await closeCooperatively(node, selectedChannel);
-    setState('SHUTTING_DOWN');
-  }
-
-  useEffect(() => pollClosedChannel({
-    includeClosed: true,
-    onChannel(channel) { setState(channel.state.state_name); },
-    onBalance: setAfter,
-  }), []);
-
-  return <RecoveryResult state={state} before={before} after={after} />;
-}` },
+  { id: 'recover', label: 'Verify funds', language: 'typescript', code: `// Read the closing transaction with CKB get_transaction.
+if (tx?.tx_status.status !== 'committed') return null;
+const outputs = tx.transaction.outputs.filter(({ lock }) =>
+  lock.code_hash === fundingLock.code_hash &&
+  lock.hash_type === fundingLock.hash_type &&
+  lock.args === fundingLock.args
+);
+if (!outputs.length) return null;
+const recovered = outputs.reduce(
+  (sum, output) => sum + BigInt(output.capacity), 0n
+);` },
 ];
-const sectionCode: Record<string, RoutingCodeFocus> = { restore: { file: 'channels', start: 1, end: 11 }, close: { file: 'close', start: 1, end: 6 }, confirm: { file: 'close', start: 8, end: 16 }, recover: { file: 'balance', start: 1, end: 12 }, react: { file: 'app', start: 4, end: 20 } };
 
-export function FiberCloseChannelTutorial() {
-  const runtime = useFiberRoutingNode('fiber-docs:unidirectional-channel-v1');
-  const [allChannels, setAllChannels] = useState<Channel[]>([]);
-  const [stage, setStage] = useState<ChannelProgressStage>('idle');
-  const [before, setBefore] = useState<bigint | null>(null);
-  const [after, setAfter] = useState<bigint | null>(null);
-  const [events, setEvents] = useState<string[]>([]);
-  const addEvent = useCallback((message: string) => setEvents((items) => [...items.slice(-10), message]), []);
-  const reusable = useMemo(() => findMatchingChannel(runtime.channels, bottlePeer.pubkey, (item) => item.is_one_way), [runtime.channels]);
-  const selected = useMemo(() => {
-    if (reusable) return reusable;
-    const matches = allChannels.filter((item) => samePubkey(item.pubkey, bottlePeer.pubkey) && item.is_one_way);
-    return matches.sort((left, right) => Number(BigInt(right.created_at) - BigInt(left.created_at)))[0];
-  }, [allChannels, reusable]);
-  const ready = isChannelReady(selected);
-  const state = selected?.state.state_name ?? 'Not opened';
-  const normalizedState = normalizedChannelState(state);
-  const shuttingDown = normalizedState === 'shuttingdown';
-  const closed = normalizedState === 'closed';
-  const connected = runtime.peers.some((key) => samePubkey(key, bottlePeer.pubkey));
-  const refreshAll = useCallback(async () => {
-    const node = runtime.nodeRef.current; if (!node) return;
-    setAllChannels((await node.listChannels({ include_closed: true })).channels);
-    await runtime.refresh();
-  }, [runtime]);
-  useEffect(() => { if (selected) setStage(progressFromChannelState(selected)); }, [selected]);
-  useEffect(() => {
-    if (!runtime.nodeInfo) return;
-    void refreshAll();
-    const timer = window.setInterval(() => void refreshAll(), 3_000);
-    return () => window.clearInterval(timer);
-  }, [refreshAll, runtime.nodeInfo]);
+const sectionCode: Record<string, RoutingCodeFocus> = Object.fromEntries(
+  codeFiles.map(({ id, code }) => [id, { file: id, start: 1, end: code.split('\n').length }]),
+);
 
-  const open = useCallback(async () => {
-    const node = runtime.nodeRef.current; if (!node) return;
-    setStage('connecting'); const online = connected || await runtime.connect(bottlePeer); if (!online) return setStage('error');
-    const existing = findMatchingChannel((await node.listChannels()).channels, bottlePeer.pubkey, (item) => item.is_one_way);
-    if (existing) { setStage(progressFromChannelState(existing)); addEvent(`Reused ${existing.state.state_name}`); return void refreshAll(); }
-    if ((runtime.balance ?? 0n) <= BigInt(ckbToHex('500'))) {
-      runtime.setError('Add more Testnet CKB to cover the separate channel funding transaction fee.');
-      setStage('idle');
-      return;
-    }
-    setStage('submitting');
-    const result = await runtime.run('open recovery channel', (current) => current.openChannel({ pubkey: bottlePeer.pubkey, funding_amount: ckbToHex('500'), public: false, one_way: true }));
-    if (!result) return setStage('error');
-    setStage('confirming'); addEvent(`Channel submitted · ${shorten(result.temporary_channel_id)}`); await refreshAll();
-  }, [addEvent, connected, refreshAll, runtime]);
-  const close = useCallback(async () => {
-    if (!selected || !runtime.nodeRef.current) return;
-    setBefore(runtime.balance); setAfter(null); setStage('closing'); addEvent('Cooperative shutdown requested');
-    await runtime.run('close channel', (node) => node.shutdownChannel({ channel_id: selected.channel_id, force: false }));
-    await refreshAll();
-  }, [addEvent, refreshAll, runtime, selected]);
-  const resumeClose = useCallback(async () => {
-    addEvent('Reconnecting to Bottle to continue cooperative shutdown');
-    const online = await runtime.connect(bottlePeer);
-    addEvent(online ? 'Bottle connected; waiting for shutdown confirmation' : 'Bottle is still offline; retry in a moment');
-    await refreshAll();
-  }, [addEvent, refreshAll, runtime]);
-  useEffect(() => {
-    if (!closed || before === null) return;
-    setAfter(runtime.balance); addEvent(`Channel closed · ${shorten(selected?.shutdown_transaction_hash ?? '')}`);
-  }, [addEvent, before, closed, runtime.balance, selected?.shutdown_transaction_hash]);
-
-  const article = <>
-    <header className={styles.hero} data-tutorial-section="intro"><div className={styles.eyebrow}><span>Channel lifecycle</span><span className={styles.eyebrowRule}/><span>20 minute tutorial</span></div><h1>Close a Fiber Channel and Recover Funds</h1><p className={styles.lead}>Restore an existing one-way channel, request a cooperative shutdown, and follow its balance back to the browser funding address.</p><div className={styles.heroMeta}><span>Shutdown</span><span>Recovery</span><span>On-chain</span></div></header>
-    <section className={styles.section} data-tutorial-section="restore"><div className={styles.stepLabel}><span>1</span> Restore before creating</div><h2>Look for an existing channel after refresh</h2><p>The browser starts with the same persisted identity as the one-way tutorials. It first lists active channels and reuses any compatible opening or ready channel.</p><small className={styles.fileReference}>lib/channels.ts · lines 1–11</small></section>
-    <section className={styles.section} data-tutorial-section="close"><div className={styles.stepLabel}><span>2</span> Request shutdown</div><h2>Prefer a cooperative close</h2><p><code>shutdownChannel()</code> asks both peers to agree on final balances and publish the closing transaction. This tutorial intentionally leaves force close out of the primary flow.</p><small className={styles.fileReference}>lib/close.ts · lines 1–6</small></section>
-    <section className={styles.section} data-tutorial-section="confirm"><div className={styles.stepLabel}><span>3</span> Follow every state</div><h2>Keep closed channels in the query</h2><p>Normal active-channel lists eventually drop the channel. Poll with <code>include_closed: true</code> so the UI can show <code>SHUTTING_DOWN → CLOSED</code> and the shutdown transaction hash.</p><small className={styles.fileReference}>lib/close.ts · lines 8–16</small></section>
-    <section className={styles.section} data-tutorial-section="recover"><div className={styles.stepLabel}><span>4</span> Reconcile funds</div><h2>Observe the on-chain balance before and after</h2><p>Closing returns the final local allocation to the configured shutdown script, minus on-chain fees. Indexing may lag behind the channel state, so the page continues polling.</p><small className={styles.fileReference}>lib/recovery.ts · lines 1–12</small></section>
-    <section className={styles.section} data-tutorial-section="react"><div className={styles.stepLabel}><span>5</span> Make completion explicit</div><h2>Show state, transaction, and recovered balance</h2><p>The final panel preserves the closed channel record and compares funding-address snapshots instead of making the channel disappear.</p><small className={styles.fileReference}>app/close/page.tsx · lines 4–20</small></section>
-  </>;
-  const recovered = before !== null && after !== null ? after - before : null;
-  const liveDemo = <><div className={styles.panelHeader}><span><i className={styles.liveDot}/> Cooperative channel shutdown</span><button className={styles.headerAction} disabled={!runtime.nodeInfo} onClick={() => void refreshAll()}>Refresh</button></div><div className={`${styles.previewStage} ${styles.paymentPreviewStage}`}><div className={styles.paymentCard}>
-    <div className={styles.routeStatusGrid}><div><span>Node</span><strong>{runtime.nodeState}</strong></div><div><span>Peer</span><strong>{connected ? 'Connected' : 'Offline'}</strong></div><div><span>Channel</span><strong>{state}</strong></div><div><span>Recovery</span><strong>{closed ? 'Closed' : stage === 'closing' ? 'Pending' : 'Not started'}</strong></div></div>
-    <div className={styles.paymentFlow}><div className={styles.paymentFlowNumber}>1</div><div><strong>Restore or prepare a one-way channel</strong><span>{runtime.address ? `${hexToCkb(runtime.balance)} CKB · ${shorten(runtime.address, 14, 10)}` : 'Start the persisted browser identity.'}</span>{!reusable && <span>To open a new channel, fund this address with more than 500 Testnet CKB to cover the separate funding transaction fee.</span>}<span>Faucet CKB may take up to 30s to confirm on-chain.</span></div><div className={styles.compactActions}><button className={styles.startButton} disabled={Boolean(runtime.nodeInfo) || Boolean(runtime.busy)} onClick={runtime.start}>Start</button><a className={styles.faucetButton} href="https://faucet.nervos.org" rel="noreferrer" target="_blank">Faucet ↗</a><button className={styles.paymentButton} disabled={!runtime.nodeInfo || Boolean(reusable) || shuttingDown || Boolean(runtime.busy) || (runtime.balance ?? 0n) <= BigInt(ckbToHex('500'))} onClick={() => void open()}>{ready ? 'Channel ready' : shuttingDown ? 'Shutdown pending' : 'Prepare channel'}</button></div></div>
-    {runtime.address && <div className={styles.rebalanceAddress}><code>{runtime.address}</code><button onClick={() => void navigator.clipboard.writeText(runtime.address)}>Copy</button></div>}
-    {!closed && <ChannelProgress label="Channel preparation" stage={stage}/>}
-    <div className={styles.oneWayChannelFacts}><div><span>Channel ID</span><strong title={selected?.channel_id}>{shorten(selected?.channel_id ?? '')}</strong></div><div><span>Local balance</span><strong>{hexToCkb(selected?.local_balance)} CKB</strong></div><div><span>Shutdown tx</span><strong title={selected?.shutdown_transaction_hash ?? ''}>{shorten(selected?.shutdown_transaction_hash ?? '')}</strong></div><div><span>State</span><strong>{state}</strong></div></div>
-    <div className={styles.paymentFlow}><div className={styles.paymentFlowNumber}>2</div><div><strong>Close cooperatively</strong><span>{shuttingDown ? connected ? 'Shutdown was submitted. Waiting for the closing transaction to confirm on-chain.' : 'Shutdown is pending, but Bottle is offline. Reconnect to continue the cooperative close.' : closed ? 'The channel is closed and its final balance is returning on-chain.' : 'Both peers agree on final balances before returning funds on-chain.'}</span></div><button className={styles.paymentButton} disabled={closed || Boolean(runtime.busy) || (!ready && !(shuttingDown && !connected))} onClick={() => void (shuttingDown ? resumeClose() : close())}>{runtime.busy.startsWith('connect:') ? 'Reconnecting…' : runtime.busy === 'close channel' ? 'Submitting…' : closed ? 'Closed ✓' : shuttingDown && !connected ? 'Reconnect & continue' : shuttingDown ? 'Waiting on-chain…' : 'Close channel'}</button></div>
-    {before !== null && <div className={styles.balanceComparison}><span>Funding address</span><div><b>Before → after</b><code>{hexToCkb(before)} → {hexToCkb(after)} CKB</code><i>{recovered === null ? 'Waiting for indexer' : `${recovered >= 0n ? '+' : ''}${hexToCkb(recovered)} CKB`}</i></div></div>}
-    {runtime.error && <div className={styles.paymentError}>{runtime.error}</div>}
-  </div><div className={styles.eventPanel}><div className={styles.eventPanelHeader}><span>Shutdown events and results</span><i className={styles.liveDot}/></div><div className={styles.eventList}><div><time>CH</time><code>state</code><span>{state}</span></div>{events.map((event, index) => <div key={`${event}-${index}`}><time>{String(index + 1).padStart(2, '0')}</time><code>close</code><span>{event}</span></div>)}</div></div></div></>;
-  return <RoutingTutorialFrame article={article} codeFiles={codeFiles} tutorialId="close-channel" defaultFile="close" demoDescription="Cooperatively close a real Testnet channel and watch its final balance return on-chain." demoTitle="Run the Channel Recovery Demo" downloadHref="/downloads/fiber-close-channel.zip" liveDemo={liveDemo} sectionCode={sectionCode}/>;
+function Walkthrough() {
+  return (
+    <>
+      <section className={styles.section} data-tutorial-section="restore">
+        <div className={styles.stepLabel}><span>1</span> Restore the node</div>
+        <h2>Find the channel you opened</h2>
+        <p>Each browser node keeps its own keys and channel history. Start the node you used to open the channel. If you have both saved nodes, pick the tutorial you used and check the channel ID before you continue.</p>
+        <p className={styles.followupParagraph}>The demo looks for CKB channels with Bottle. It skips token channels, including cWBTC. If another tab is using your node, close that tab and try again.</p>
+      </section>
+      <section className={styles.section} data-tutorial-section="close">
+        <div className={styles.stepLabel}><span>2</span> Request a cooperative close</div>
+        <h2>Agree on the final balances</h2>
+        <p>Wait for pending payments to finish. Your node and Bottle then agree on how much each side gets back and sign a closing transaction. After you close this channel, you’ll need another channel to send more payments.</p>
+        <p className={styles.followupParagraph}>The demo uses <code>force: false</code>, so both peers need to be online. A force close lets one side begin closing on its own and can involve a waiting period before funds become spendable.</p>
+      </section>
+      <section className={styles.section} data-tutorial-section="confirm">
+        <div className={styles.stepLabel}><span>3</span> Track the shutdown</div>
+        <h2>Follow the same channel until it closes</h2>
+        <p>During <code>SHUTTING_DOWN</code>, keep the node running. If Bottle disconnects, reconnect to continue. The demo checks the same channel ID every five seconds while this tab is visible.</p>
+        <p className={styles.followupParagraph}>Once the state reaches <code>CLOSED</code>, the channel disappears from the active list. Pass <code>include_closed: true</code> to keep the record and find the closing transaction.</p>
+      </section>
+      <section className={styles.section} data-tutorial-section="recover">
+        <div className={styles.stepLabel}><span>4</span> Check the payout</div>
+        <h2>Verify what came back to your wallet</h2>
+        <p>Your channel balance shows what you could spend on Fiber. When the channel closes, the unused settlement reserve also comes back to you, minus fees. Bottle receives its own share separately.</p>
+        <p className={styles.followupParagraph}>The demo checks the confirmed transaction for outputs locked to your funding address. That tells you how much this channel returned even if another deposit changed your wallet balance. The CKB indexer may take a little longer to show the updated total.</p>
+      </section>
+      <section className={styles.section} data-tutorial-section="starter">
+        <div className={styles.stepLabel}>Optional local setup</div>
+        <h2>Build your own channel manager</h2>
+        <p><a href={downloadHref} className={styles.inlineDownloadLink} download>Download the starter project</a>, unzip it and run <code>npm install</code> followed by <code>npm run dev</code>. Open the local URL shown in your terminal.</p>
+        <p className={styles.followupParagraph}>If you opened a channel in an earlier starter, run this one in the same browser at the same local address and port. Channels you opened on fiber.world stay on that site. You can also open a new Testnet channel locally.</p>
+      </section>
+    </>
+  );
 }

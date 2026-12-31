@@ -980,6 +980,7 @@
 
 .codePanel {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   grid-template-rows: auto minmax(0, 1fr) auto;
   min-height: 0;
   background: #151515;
@@ -1035,6 +1036,7 @@
 
 .copyButton {
   display: inline-flex;
+  flex-shrink: 0;
   align-items: center;
   gap: 7px;
   border: 0;
@@ -4824,6 +4826,16 @@
   }
 }
 
+@media (max-width: 1050px) {
+  .channelLiveDemo .paymentPreviewStage {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .channelLiveDemo .eventPanel {
+    min-height: 340px;
+  }
+}
+
 @media (max-width: 900px) {
   .instructionWorkspace {
     position: relative;
@@ -4862,13 +4874,8 @@
   }
 
   .liveDemoGrid,
-  .paymentShell .paymentPreviewStage,
-  .channelLiveDemo .paymentPreviewStage {
+  .paymentShell .paymentPreviewStage {
     grid-template-columns: 1fr;
-  }
-
-  .channelLiveDemo .eventPanel {
-    min-height: 340px;
   }
 
   .paymentShell {
@@ -5177,6 +5184,18 @@
 
   .paymentFlow > :last-child {
     grid-column: 2;
+  }
+
+  .paymentFlow > .disabledActionHint {
+    justify-self: stretch;
+  }
+
+  .paymentFlow :is(.channelButton, .paymentButton) {
+    width: 100%;
+  }
+
+  .paymentFlow .compactActions > .paymentButton {
+    grid-column: 1 / -1;
   }
 
   .compactActions {

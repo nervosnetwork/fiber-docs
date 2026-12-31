@@ -78,6 +78,18 @@ export const liveTutorials: Tutorial[] = [
     href: '/docs/build/open-channel-payment',
   },
   {
+    id: 'cwbtc-payment',
+    level: 'Intermediate',
+    mode: 'Testnet',
+    duration: '~25 min',
+    title: 'Pay with cWBTC over Fiber',
+    shortTitle: 'Pay with cWBTC',
+    description:
+      'Open a token channel and send cWBTC, a stand-in for wrapped Bitcoin on CKB Testnet.',
+    tags: ['UDT funding', 'Token liquidity', 'Testnet token payment'],
+    href: '/docs/build/cwbtc-payment',
+  },
+  {
     id: 'unidirectional-channel',
     level: 'Intermediate',
     mode: 'Testnet',
@@ -121,21 +133,9 @@ export const liveTutorials: Tutorial[] = [
     title: 'Build a Conditional Payment with a Hold Invoice',
     shortTitle: 'Build a Hold Invoice payment',
     description:
-      'Pause an Invoice at the receiver, then explicitly settle or cancel the payment.',
+      'Put a train fare on hold, then collect it if the seat is available or cancel the payment if it’s sold out.',
     tags: ['Hold invoice', 'Manual settlement'],
     href: '/docs/build/hold-invoice',
-  },
-  {
-    id: 'verified-result-payment',
-    level: 'Hard',
-    mode: 'Testnet',
-    duration: '~25 min',
-    title: 'Pay for a Verified Result',
-    shortTitle: 'Pay for a verified result',
-    description:
-      'Place a Hold Invoice payment, verify a structured result, and release or cancel payment from the verdict.',
-    tags: ['Result verification', 'Conditional release'],
-    href: '/docs/build/verified-result-payment',
   },
   {
     id: 'encrypted-data-payment',
@@ -150,15 +150,15 @@ export const liveTutorials: Tutorial[] = [
     href: '/docs/build/encrypted-data-payment',
   },
   {
-    id: 'cwbtc-payment',
+    id: 'verified-result-payment',
     level: 'Hard',
     mode: 'Testnet',
     duration: '~25 min',
-    title: 'Pay with cWBTC over Fiber',
-    shortTitle: 'Pay with cWBTC',
+    title: 'Pay for a Verified Result',
+    shortTitle: 'Pay for a verified result',
     description:
-      'Fund a Testnet cWBTC channel, inspect token liquidity, and send a Testnet token payment.',
-    tags: ['UDT funding', 'Token liquidity', 'Testnet token payment'],
-    href: '/docs/build/cwbtc-payment',
+      'Put a service fee on hold and release it only if the proposed payment fits within each route’s limit.',
+    tags: ['Result verification', 'Conditional release'],
+    href: '/docs/build/verified-result-payment',
   },
 ];

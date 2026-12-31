@@ -5,6 +5,15 @@ import { createTestnetFiberFactory } from './fiber-testnet-runtime';
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import type { Channel, CkbInvoiceStatus, GetPaymentResult, SendPaymentParams } from '@fiber-pay/sdk/browser';
 import { RoutingCodeBlock, TutorialFooter, TutorialToolbar, type RoutingCodeFile } from './routing-tutorial-frame';
+import {
+  BottleChannelIntro,
+  ChannelFundingBreakdown,
+  ChannelOpeningGuide,
+  NodeFundingInstructions,
+  channelAmount,
+  ChannelLiquidityIntro,
+  FreshRouteExample,
+} from './bottle-channel-setup';
 import { liveTutorials } from './tutorial-registry';
 import { CopyIconButton } from './copy-icon-button';
 import { Callout } from 'fumadocs-ui/components/callout';
@@ -22,7 +31,7 @@ import {
   isChannelReady,
   progressFromChannelState,
 } from './fiber-tutorial-utils';
-import { channelOpeningStates, channelOpeningProgress, channelOpeningDescriptions, channelStateLabel } from './multi-hop-progress';
+import { channelOpeningProgress, channelStateLabel } from './multi-hop-progress';
 import styles from './fiber-wasm-quickstart.module.css';
 import lesson from './encrypted-data-lesson.module.css';
 import { encryptedSessionKey, encryptedBuyerProfile, encryptedSellerProfile, savedNodeIdentifier, readEncryptedProgress, canSubmitEncryptedPayment, encryptedNodeStatus } from './encrypted-data-session';
@@ -30,7 +39,6 @@ import { detectMultiHopProfiles } from './multi-hop-setup';
 import { assertEncryptedInvoiceNotExpired, EncryptedPaymentRejectedError, submitEncryptedPayment } from './encrypted-payment-submission';
 
 const tutorialIndex = liveTutorials.findIndex((tutorial) => tutorial.id === 'encrypted-data-payment');
-const channelAmount = '500';
 const inboundSeedAmount = '5';
 const paymentAmount = '1';
 const initialPlaintext =
@@ -556,7 +564,7 @@ function SetupNode({ label, runtime, savedProfile }: {
             </dt>
             <dd>{runtime.balance === null ? '—' : hexToCkb(runtime.balance)}<span>CKB</span></dd>
           </dl>
-          {runtime.balance !== null && !funded && !channel && <p className={lesson.faucetWarning}>Faucet confirmation usually takes about 30s, sometimes longer. Refresh to check.</p>}
+          {runtime.balance !== null && !funded && !channel && <p className={lesson.waitingBanner} role="status">Faucet confirmation usually takes about 30s, sometimes longer. Refresh to check.</p>}
         </div>
         {runtime.balance !== null && !funded && !channel && <div className={lesson.fundingActions}>
           <a className={lesson.primary} href="https://faucet.nervos.org" rel="noreferrer" target="_blank">Get Testnet CKB ↗</a>
@@ -666,11 +674,11 @@ function OpenChannel({ label, runtime, stage, setStage }: {
           {state}
         </li>
       ))}</ol>
-      {pending && !stateName && <p className={lesson.prerequisiteHint} role="status">
+      {pending && !stateName && <p className={lesson.waitingBanner} role="status">
         {stage === 'connecting' ? 'Connecting to Bottle…' : stage === 'submitting' ? 'Submitting the funding request…' : 'Funding request submitted. Waiting for the node to report the channel.'}
       </p>}
     </details>}
-    {pending && slowOpening && <p className={lesson.prerequisiteHint} role="status">Opening a channel can take several minutes, and browser nodes can sometimes lose their connection. If progress stays stuck, come back later and start the same node to check the existing channel.</p>}
+    {pending && slowOpening && <p className={lesson.waitingBanner} role="status">Opening a channel can take several minutes, and browser nodes can sometimes lose their connection. If progress stays stuck, come back later and start the same node to check the existing channel.</p>}
     {ready && channel && <ChannelLiquidity channel={channel} label={label.includes('Buyer') ? 'Buyer A' : 'Seller C'} bottleFirst={!label.includes('Buyer')} />}
     {runtime.error && <p role="alert" className={styles.paymentError}>
       {/CHANNEL_V2 is required/i.test(runtime.error)
@@ -1329,11 +1337,9 @@ export function FiberEncryptedDataPaymentTutorial() {
           <h2 id="setup-step-title">Setup</h2>
           <div className={lesson.subsection} id="topology">
           <h3 id="topology-title">Start nodes for the Buyer and Seller</h3>
-          <p>Start Buyer A and Seller C. Each node has a <strong>pubkey</strong> that identifies it on Fiber and a <strong>funding address</strong> that receives Testnet CKB on the CKB blockchain. Copy the funding address into the faucet for each node that needs funds, then use the refresh icon next to <strong>On-chain CKB</strong> to check its balance.</p>
+          <NodeFundingInstructions payer="Buyer A" receiver="Seller C" />
           <p>If you’ve completed other Fiber tutorials in this browser, starting both nodes here may restore saved identities and Bottle channels. After a page reload, start the nodes again to resume.</p>
-          <Callout type="info" title={`${channelAmount} CKB breakdown`} className={lesson.fundingTip}>
-            <p>Each new channel uses <strong>{channelAmount} CKB from your node’s on-chain balance</strong>. Of that, <strong>100 CKB</strong> is reserved for settling the channel on-chain when it closes, and <strong>400 CKB</strong> is available for payments. That spendable amount meets Bottle’s auto-accept minimum. Leave extra CKB in the funding address for the opening transaction fee.</p>
-          </Callout>
+          <ChannelFundingBreakdown />
           <div className={lesson.nodeGrid}>
             <SetupNode savedProfile={savedProfiles?.buyer ?? null} label="Buyer Node A" runtime={buyer} />
             <SetupNode savedProfile={savedProfiles?.seller ?? null} label="Seller Node C" runtime={seller} />
@@ -1342,34 +1348,18 @@ export function FiberEncryptedDataPaymentTutorial() {
           </div>
 
           <div className={lesson.subsection} id="channels">
-          <h3 id="channels-title">Open channels with Bottle</h3>
-          <p>Browser nodes can start connections but cannot accept them, so Buyer A and Seller C each open a channel with Bottle B, the public node that forwards payments between them. Opening a channel locks CKB on-chain. Once it’s ready, payments shift the spendable balance between its two sides without a new on-chain transaction each time.</p>
-          <p>In this Testnet setup, Bottle contributes <strong>250 CKB from its own wallet</strong> to each new channel. Its 100 CKB settlement reserve leaves <strong>150 CKB of spendable balance on Bottle’s side</strong>.</p>
+          <BottleChannelIntro payer="Buyer A" receiver="Seller C" />
           <div className={lesson.nodeGrid}>
             <OpenChannel label="Buyer Node A" runtime={buyer} stage={buyerStage} setStage={setBuyerStage} />
             <OpenChannel label="Seller Node C" runtime={seller} stage={sellerStage} setStage={setSellerStage} />
           </div>
-          <p>Both channels must reach <strong>CHANNEL_READY</strong> before you can use the route. The demo polls every five seconds while the tab is visible, so fast stages may go straight to a checkmark.</p>
-          <details className={`${lesson.supportingDetails} ${lesson.stageDetails}`}><summary id="channel-stages-summary">What happens in the six opening stages?</summary>
-          <div className={lesson.stageTableWrap}><table className={lesson.stageTable} aria-labelledby="channel-stages-summary">
-            <thead><tr><th scope="col">Stage</th><th scope="col">State</th><th scope="col">What happens</th></tr></thead>
-            <tbody>{channelOpeningStates.map((state, index) => <tr key={state}><td>{index + 1}</td><th scope="row"><code>{state}</code></th><td>{channelOpeningDescriptions[state]}</td></tr>)}</tbody>
-          </table></div>
-          </details>
+          <ChannelOpeningGuide />
           <LessonCode files={['channels']} />
           </div>
 
           <div className={lesson.subsection} id="liquidity">
-          <h3 id="liquidity-title">Understanding channel liquidity</h3>
-          <p><strong>Outbound liquidity</strong> is what you can send from your side of a channel. <strong>Inbound liquidity</strong> is what you can receive from the other side. For Seller C, that’s the balance on Bottle’s side of B–C.</p>
-          <figure className={lesson.routeExample}>
-            <figcaption>Payment route with fresh channels, before fees</figcaption>
-            <ol>
-              <li><span className={lesson.nodeCardLabel}>Buyer A → Bottle B</span><strong>400 CKB</strong></li>
-              <li><span className={lesson.nodeCardLabel}>Bottle B → Seller C</span><strong>150 CKB</strong></li>
-            </ol>
-            <p>Bottle receives on A–B and forwards from its own balance on B–C. The smaller balance limits the route to 150 CKB before fees.</p>
-          </figure>
+          <ChannelLiquidityIntro receiver="Seller C" />
+          <FreshRouteExample payer="Buyer A" receiver="Seller C" />
           <p>To see the balances change, try sending <strong>5 CKB from Seller C to Bottle B</strong>. The bar shows the live B–C balances. The purchase can proceed without this transfer if the route already has enough liquidity.</p>
           <PrepareInbound runtime={seller} profileKey={profileKeys.seller} enabled={isChannelReady(buyerChannel) && isChannelReady(sellerChannel) && buyerConnected && sellerConnected && !busy} />
           <LessonCode files={['liquidity']} />
@@ -1473,7 +1463,7 @@ export function FiberEncryptedDataPaymentTutorial() {
             </aside>}
             <div className={lesson.paymentContent}>
             {attemptedPaymentHash && <div className={lesson.result}>
-              <div role="status"><ResultHeading heading="h3" title={paymentOutcome} tone={paymentSucceeded ? 'success' : paymentFailed ? 'error' : 'pending'} /></div>
+              <div role="status" className={paymentInFlight ? lesson.waitingBanner : undefined}><ResultHeading heading="h3" title={paymentOutcome} tone={paymentSucceeded ? 'success' : paymentFailed ? 'error' : 'pending'} /></div>
               <dl className={`${styles.multiHopOutcomeFacts} ${lesson.resultFacts}`} aria-label={paymentSucceeded ? 'Payment receipt' : 'Payment details'}>
                 <div className={styles.multiHopOutcomeAmount}><dt>{invoiceStatus === 'Paid' && paymentSucceeded ? 'Amount received' : 'Payment amount'}</dt><dd>{paymentAmount} <span>CKB</span></dd></div>
                 {paymentReceipt?.status === 'Success' && <>
