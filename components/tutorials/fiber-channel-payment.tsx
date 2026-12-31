@@ -1,5 +1,8 @@
 'use client';
 
+import { fundingTransactionHash } from './channel-recovery';
+
+import { earlierSenderKey as profileKey } from './multi-hop-setup';
 import { waitForChannelBalance } from './fiber-payment-balance';
 
 import { createTestnetFiberFactory } from './fiber-testnet-runtime';
@@ -20,19 +23,19 @@ import type {
   FiberBrowserNode,
   NodeInfoResult,
 } from '@fiber-pay/sdk/browser';
+import { ActionHint, ChannelDetails, ChannelTimeline, DemoSteps, PaymentStatusGrid, RefreshIcon } from './channel-demo';
 import { ExplainedTerm } from './explained-term';
 import { MobileTutorialPicker } from './mobile-tutorial-picker';
 import { TutorialFooter } from './routing-tutorial-frame';
 import { liveTutorials as tutorials } from './tutorial-registry';
 import { CopyIconButton } from './copy-icon-button';
-import { channelOpeningStates, channelOpeningProgress, channelOpeningDescriptions, channelStateLabel, isMultiHopChannelReady as isChannelReady } from './multi-hop-progress';
+import { channelOpeningStates, channelOpeningDescriptions, channelStateLabel, isMultiHopChannelReady as isChannelReady } from './multi-hop-progress';
 import styles from './fiber-wasm-quickstart.module.css';
 
 const routerAddress =
   '/dns4/bottle.fiber.channel/tcp/443/wss/p2p/QmXen3eUHhywmutEzydCsW4hXBoeVmdET2FJvMX69XJ1Eo';
 const routerPubkey =
   '0x02b6d4e3ab86a2ca2fad6fae0ecb2e1e559e0b911939872a90abdda6d20302be71';
-const profileKey = 'fiber-docs:wasm-quickstart-profile-v1';
 const isolationReloadKey = 'fiber-docs:wasm-isolation-reload-v1';
 const shannonsPerCkb = 100_000_000n;
 
@@ -584,44 +587,6 @@ function friendlyNodeState(state: BrowserNodeState) {
   return 'Ready to start';
 }
 
-function ActionHint({
-  children,
-  id,
-  label,
-  reason,
-}: {
-  children: ReactNode;
-  id: string;
-  label: string;
-  reason: string | null;
-}) {
-  if (!reason) return <>{children}</>;
-
-  return (
-    <ExplainedTerm
-      ariaLabel={label}
-      className={styles.disabledActionHint}
-      explanation={reason}
-      id={id}
-    >
-      {children}
-    </ExplainedTerm>
-  );
-}
-
-function RefreshIcon() {
-  return (
-    <svg
-      aria-hidden="true"
-      className={styles.refreshIcon}
-      fill="none"
-      viewBox="0 0 16 16"
-    >
-      <path d="M13 5V2m0 0h-3m3 0-2.1 2.1A5 5 0 1 0 13 9" />
-    </svg>
-  );
-}
-
 const wait = (milliseconds: number) =>
   new Promise((resolve) => window.setTimeout(resolve, milliseconds));
 
@@ -672,7 +637,6 @@ export function FiberChannelPaymentTutorial() {
   const [receiptAmount, setReceiptAmount] = useState('');
   const [activeChannelId, setActiveChannelId] = useState('');
   const [fundingTxHash, setFundingTxHash] = useState('');
-  const fundingExplorerUrl = fundingTxHash ? `https://testnet.explorer.nervos.org/transaction/${fundingTxHash}` : '';
   const [localBalanceBefore, setLocalBalanceBefore] = useState<bigint | null>(null);
   const [localBalanceAfter, setLocalBalanceAfter] = useState<bigint | null>(null);
   const [paymentLogs, setPaymentLogs] = useState<PaymentLog[]>([]);
@@ -692,7 +656,7 @@ export function FiberChannelPaymentTutorial() {
     setChannelCount(channels.length);
     setReadyChannelCount(ready.length);
     setActiveChannelId(activeChannel?.channel_id ?? '');
-    setFundingTxHash(activeChannel?.channel_outpoint?.tx_hash ?? '');
+    setFundingTxHash(fundingTransactionHash(activeChannel?.channel_outpoint) ?? '');
     if (!nextState) {
       setChannelState((current) =>
         current.startsWith('Opening') ? current : 'Not opened',
@@ -736,7 +700,6 @@ export function FiberChannelPaymentTutorial() {
     readyChannelCount === 0 &&
     channelState !== 'Not opened' &&
     channelState !== 'Open failed';
-  const lifecycle = channelOpeningProgress(channelState);
 
   const syncToSection = useCallback((section: string) => {
     setActiveSection(section);
@@ -1363,41 +1326,22 @@ export function FiberChannelPaymentTutorial() {
           </div>
         </div>
 
-        <div className={styles.demoSteps}>
-          {[
-            ['1', 'Prepare node', 'Start and connect.'],
-            ['2', 'Fund address', 'Receive Testnet CKB.'],
-            ['3', 'Open channel', 'Commit the peer minimum on-chain.'],
-            ['4', 'Send payment', 'Send CKB to the peer.'],
-          ].map(([number, title, detail]) => (
-            <div key={number}>
-              <span>{number}</span>
-              <p><strong>{title}.</strong> {detail}</p>
-            </div>
-          ))}
-        </div>
+        <DemoSteps steps={[
+          ['Prepare node', 'Start and connect.'],
+          ['Fund address', 'Receive Testnet CKB.'],
+          ['Open channel', 'Commit the peer minimum on-chain.'],
+          ['Send payment', 'Send CKB to the peer.'],
+        ]} />
 
         <div className={styles.channelDemoSurface}>
           <div className={styles.paymentPreviewStage}>
             <div className={styles.paymentCard}>
-              <div className={styles.paymentStatusGrid}>
-                <div>
-                  <span>Node</span>
-                  <strong><i className={`${styles.statusDot} ${nodeState === 'running' ? styles.statusSuccess : styles.statusWaiting}`} />{friendlyNodeState(nodeState)}</strong>
-                </div>
-                <div>
-                  <span>Peer</span>
-                  <strong><i className={`${styles.statusDot} ${peerStatusTone}`} />{peerStatus}</strong>
-                </div>
-                <div>
-                  <span>Channel</span>
-                  <strong><i className={`${styles.statusDot} ${channelStatusTone}`} />{readyChannelCount > 0 ? 'Channel ready' : channelState}</strong>
-                </div>
-                <div>
-                  <span>Payment</span>
-                  <strong><i className={`${styles.statusDot} ${paymentStatusTone}`} />{paymentStatus === 'Success' ? 'Payment successful' : paymentStatus}</strong>
-                </div>
-              </div>
+              <PaymentStatusGrid
+                node={[friendlyNodeState(nodeState), nodeState === 'running' ? styles.statusSuccess : styles.statusWaiting]}
+                peer={[peerStatus, peerStatusTone]}
+                channel={[readyChannelCount > 0 ? 'Channel ready' : channelState, channelStatusTone]}
+                payment={[paymentStatus === 'Success' ? 'Payment successful' : paymentStatus, paymentStatusTone]}
+              />
 
               <div className={styles.paymentFlow}>
                 <div className={styles.paymentFlowNumber}>1</div>
@@ -1521,27 +1465,10 @@ export function FiberChannelPaymentTutorial() {
               </div>
 
               {(channelHistory.length > 0 || channelOpening) && (
-                <div className={`${styles.channelTimeline} ${styles.multiHopLifecycle}`}>
-                  <span>Observed channel states <small>(This may take up to 1 min)</small></span>
-                  <div>
-                    {lifecycle.map(({ state, status }, index) => (
-                      <span aria-current={status === 'current' ? 'step' : undefined} aria-label={`${state}: ${status}`} data-state={status} key={state}>
-                        {index > 0 && <i aria-hidden="true">→</i>}
-                        <b title={channelOpeningDescriptions[state]}>{status === 'complete' && <i aria-hidden="true">✓ </i>}{state}</b>
-                      </span>
-                    ))}
-                  </div>
-                </div>
+                <ChannelTimeline state={channelState} />
               )}
-
               {activeChannelId && (
-                <div className={`${styles.paymentReceipt} ${styles.channelDetails}`}>
-                  <span>Channel details</span>
-                  <dl>
-                    <div><dt>Channel ID</dt><dd className={styles.copyableValue}><span title={activeChannelId}>{shorten(activeChannelId)}</span><CopyIconButton value={activeChannelId} label="Copy full channel ID" /></dd></div>
-                    <div><dt>Funding transaction</dt><dd className={styles.copyableValue}>{fundingExplorerUrl ? <><a href={fundingExplorerUrl} rel="noreferrer" target="_blank" title={fundingTxHash}>View in explorer ↗</a><CopyIconButton value={fundingExplorerUrl} label="Copy funding transaction explorer link" /></> : <span>Waiting for funding transaction…</span>}</dd></div>
-                  </dl>
-                </div>
+                <ChannelDetails channelId={activeChannelId} fundingTxHash={fundingTxHash} />
               )}
 
               <div className={styles.paymentFlow}>

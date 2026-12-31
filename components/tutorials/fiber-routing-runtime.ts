@@ -48,18 +48,19 @@ function hexToBytes(value: string) {
   );
 }
 
-function getOrCreateProfile(profileKey: string) {
+function getOrCreateProfile(profileKey: string, preserveSaved: boolean) {
   const stored = window.localStorage.getItem(profileKey);
   if (stored) {
     try {
-      const parsed = JSON.parse(stored) as {
-        fiberKey: string;
-        ckbKey: string;
-        identifier: string;
-      };
+      const saved = JSON.parse(stored);
+      // Earlier Hold Invoice and Close Channel downloads used shorter field names for the same keys.
+      const parsed = profileKey === 'hold-sender-v1' || profileKey === 'hold-receiver-v1' || profileKey === 'close-profile-v1'
+        ? { fiberKey: saved.fiberKey ?? saved.fiber, ckbKey: saved.ckbKey ?? saved.ckb, identifier: saved.identifier ?? saved.id }
+        : saved;
       if (
         /^[0-9a-f]{64}$/i.test(parsed.fiberKey) &&
-        /^[0-9a-f]{64}$/i.test(parsed.ckbKey)
+        /^[0-9a-f]{64}$/i.test(parsed.ckbKey) &&
+        (!preserveSaved || (typeof parsed.identifier === 'string' && parsed.identifier.length > 0))
       ) {
         return {
           fiberKey: hexToBytes(parsed.fiberKey),
@@ -68,8 +69,9 @@ function getOrCreateProfile(profileKey: string) {
         };
       }
     } catch {
-      window.localStorage.removeItem(profileKey);
+      // Leave the original record intact if it cannot be restored.
     }
+    if (preserveSaved) throw new Error('Unable to read this saved node. Check the original tutorial in this browser.');
   }
 
   const profile = {
@@ -146,7 +148,8 @@ export function findReusableChannel(channels: Channel[], pubkey: string) {
   );
 }
 
-async function queryCkbBalance(script: NodeInfoResult['default_funding_lock_script']) {
+// #region query-balance
+export async function queryCkbBalance(script: NodeInfoResult['default_funding_lock_script']) {
   const response = await fetch('https://testnet.ckbapp.dev/', {
     method: 'POST',
     signal: AbortSignal.timeout(10_000),
@@ -168,6 +171,20 @@ async function queryCkbBalance(script: NodeInfoResult['default_funding_lock_scri
   }
   return BigInt(payload.result.capacity);
 }
+// #endregion
+
+export type RoutingNodeRuntime = ReturnType<typeof useFiberRoutingNode>;
+
+// connectPeer can return before the WebSocket handshake shows up in listPeers.
+async function waitForPeers(node: FiberBrowserNode, expected: PublicFiberPeer[]) {
+  let { peers } = await node.listPeers();
+  for (let attempt = 0; attempt < 10; attempt++) {
+    if (expected.every(peer => peers.some(item => samePubkey(item.pubkey, peer.pubkey)))) break;
+    await new Promise(resolve => window.setTimeout(resolve, 800));
+    peers = (await node.listPeers()).peers;
+  }
+  return peers.map(peer => peer.pubkey);
+}
 
 export function useFiberRoutingNode(
   profileKey: string,
@@ -176,6 +193,7 @@ export function useFiberRoutingNode(
     rpcListeningAddr: string;
   },
   udtWhitelist?: UdtWhitelistEntry[],
+  { includeClosed = false } = {},
 ) {
   const nodeRef = useRef<FiberBrowserNode | null>(null);
   const nodeSessionRef = useRef<ReturnType<typeof createBrowserNodeSession> | null>(null);
@@ -192,9 +210,9 @@ export function useFiberRoutingNode(
   const refreshChannels = useCallback(async () => {
     const node = nodeRef.current;
     if (!node) return;
-    const { channels } = await node.listChannels();
+    const { channels } = await node.listChannels(includeClosed ? { include_closed: true } : undefined);
     if (nodeRef.current === node) setChannels(channels);
-  }, []);
+  }, [includeClosed]);
 
   const refresh = useCallback(async () => {
     const node = nodeRef.current;
@@ -228,7 +246,7 @@ export function useFiberRoutingNode(
           RawKeyCredentialProvider,
           scriptToAddress,
         } = await import('@fiber-pay/sdk/browser');
-        const profile = getOrCreateProfile(profileKey);
+        const profile = getOrCreateProfile(profileKey, includeClosed);
         const node = new FiberBrowserNode({
           wasmFactory: await createTestnetFiberFactory(),
           network: 'testnet',
@@ -249,7 +267,7 @@ export function useFiberRoutingNode(
         const [{ peers: initialPeers }, { channels: currentChannels }, currentBalance] =
           await Promise.all([
             node.listPeers(),
-            node.listChannels(),
+            node.listChannels(includeClosed ? { include_closed: true } : undefined),
             queryCkbBalance(info.default_funding_lock_script),
           ]);
 
@@ -257,7 +275,8 @@ export function useFiberRoutingNode(
         // Reconnect known public peers so a persisted CHANNEL_READY channel is
         // immediately usable for invoices and trampoline payments.
         const knownPeers = [bottlePeer, bracerPeer].filter((peer) =>
-          currentChannels.some((channel) => samePubkey(channel.pubkey, peer.pubkey)),
+          currentChannels.some((channel) => samePubkey(channel.pubkey, peer.pubkey) &&
+            normalizedChannelState(channel.state.state_name) !== 'closed'),
         );
         await Promise.allSettled(
           knownPeers
@@ -266,10 +285,9 @@ export function useFiberRoutingNode(
             )
             .map((peer) => node.connectPeer({ address: peer.address, pubkey: peer.pubkey })),
         );
-        const currentPeers = (await node.listPeers()).peers;
-        setPeers(currentPeers.map((peer) => peer.pubkey));
         setChannels(currentChannels);
         setBalance(currentBalance);
+        setPeers(await waitForPeers(node, knownPeers));
       });
     } catch (startError) {
       setError(
@@ -279,7 +297,7 @@ export function useFiberRoutingNode(
     } finally {
       setBusy('');
     }
-  }, [busy, profileKey, transport?.p2pListeningAddr, transport?.rpcListeningAddr, udtWhitelist]);
+  }, [busy, profileKey, transport?.p2pListeningAddr, transport?.rpcListeningAddr, udtWhitelist, includeClosed]);
 
   const connect = useCallback(
     async (peer: PublicFiberPeer) => {
@@ -293,19 +311,9 @@ export function useFiberRoutingNode(
           address: peer.address,
           pubkey: peer.pubkey,
         });
-        let nextPeers = (await node.listPeers()).peers;
-        let connected = nextPeers.some((item) =>
-          samePubkey(item.pubkey, peer.pubkey),
-        );
-        for (let attempt = 0; !connected && attempt < 10; attempt += 1) {
-          await new Promise((resolve) => window.setTimeout(resolve, 800));
-          nextPeers = (await node.listPeers()).peers;
-          connected = nextPeers.some((item) =>
-            samePubkey(item.pubkey, peer.pubkey),
-          );
-        }
-        setPeers(nextPeers.map((item) => item.pubkey));
-        if (!connected) {
+        const nextPeers = await waitForPeers(node, [peer]);
+        setPeers(nextPeers);
+        if (!nextPeers.some(key => samePubkey(key, peer.pubkey))) {
           throw new Error(
             `${peer.name} did not appear in the connected peer list. Try again.`,
           );
@@ -372,7 +380,7 @@ export function useFiberRoutingNode(
     };
   }, []);
 
-  const nodeStarted = Boolean(nodeInfo);
+  const nodeStarted = Boolean(nodeInfo) && busy !== 'start';
   useEffect(() => {
     if (!nodeStarted) return;
     let checking = false;

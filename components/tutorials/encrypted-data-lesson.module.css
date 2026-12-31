@@ -134,6 +134,9 @@
   .contents { gap: 24px; margin-inline: -22px; padding: 18px 22px; }
   .section { padding: 46px 0; }
   .experiment { padding: 18px; margin-inline: -6px; }
+  .paymentContent .actions > button,
+  .channelCard .actions > button.primary,
+  .liquidity + .actions > button.primary { width: 100%; }
   .encryptSplit { grid-template-columns: 1fr; }
   .result .resultFacts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .report { padding: 18px; }
@@ -243,7 +246,7 @@
 .balanceSummary { margin-top: 20px; }
 .balanceSummary .onChainBalance { margin: 0; }
 .balanceLabel { display: flex; align-items: center; gap: 4px; }
-.faucetWarning {
+.shell .waitingBanner {
   --warning-accent: #f2c94c;
   margin: 12px 0 0;
   padding: 10px 12px;
@@ -254,6 +257,10 @@
   font-size: 12px;
   line-height: 1.6;
 }
+.result .waitingBanner { margin: 0; font-size: 13px; }
+.waitingBanner > .resultHeading, .waitingBanner > .feedback { color: inherit; }
+.waitingBanner .resultStatus[data-tone='pending'] { --result-status-color: var(--warning-accent); }
+
 .shell .balanceLabel > button { display: inline-flex; align-items: center; justify-content: center; flex: 0 0 auto; width: 20px; height: 20px; min-width: 20px; border: 0; padding: 0; background: transparent; color: #aaaaaa; font: 400 19px/1 sans-serif; box-shadow: none; }
 .shell .balanceLabel > button:hover:not(:disabled) { border: 0; background: transparent; color: #ffffff; }
 
@@ -300,7 +307,7 @@
 .subsection { padding-top: 34px; scroll-margin-top: 16px; }
 .section > h2:has(+ .subsection) { margin-bottom: 16px; }
 .section > h2 + .subsection { padding-top: 0; }
-.subsection h3 { font-size: clamp(21px, 2.5vw, 26px); line-height: 1.35; font-weight: 500; letter-spacing: -.02em; margin: 0 0 20px; }
+.intro .subsection h2, .subsection h3 { font-size: clamp(21px, 2.5vw, 26px); line-height: 1.35; font-weight: 500; letter-spacing: -.02em; margin: 0 0 20px; }
 @media (max-width: 750px) {
   .contents a { font-size: 11px; }
 }

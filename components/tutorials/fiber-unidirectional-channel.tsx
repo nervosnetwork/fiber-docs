@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { oneWayProfileKey } from './channel-recovery';
 import type { Channel } from '@fiber-pay/sdk/browser';
 import {
   type RoutingCodeFile,
@@ -225,7 +226,7 @@ function Progress({ stage }: { stage: ChannelProgressStage }) {
 }
 
 export function FiberUnidirectionalChannelTutorial() {
-  const runtime = useFiberRoutingNode('fiber-docs:unidirectional-channel-v1');
+  const runtime = useFiberRoutingNode(oneWayProfileKey);
   const [amount, setAmount] = useState('1');
   const [paymentStatus, setPaymentStatus] = useState('Not sent');
   const [events, setEvents] = useState<string[]>([]);

@@ -1,19 +1,25 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { createLiquidityRestore, type LiquidityReturn } from './multi-hop-restore';
 import { availableChannelBalance, maximumInvoiceAmount, invoiceAmountError } from './multi-hop-progress';
 import { bottlePeer, findReusableChannel, hexToCkb, useFiberRoutingNode } from './fiber-routing-runtime';
-import { CopyValue } from './multi-hop-copy-value';
+import { isChannelReady } from './fiber-tutorial-utils';
+import { CopyIconButton } from './copy-icon-button';
 import styles from './fiber-wasm-quickstart.module.css';
+import lesson from './encrypted-data-lesson.module.css';
+import multiHop from './multi-hop-lesson.module.css';
 
 type Runtime = ReturnType<typeof useFiberRoutingNode>;
-export function RestoreLiquidityPanel({ sender, receiver, onBlocked, onRestored }: {
+
+export function RestoreLiquidityPanel({ sender, receiver, forwardPending, onBlocked, onRestored }: {
   sender: Runtime;
   receiver: Runtime;
+  forwardPending: boolean;
   onBlocked: (blocked: boolean) => void;
   onRestored: () => void;
 }) {
+  const inputId = useId();
   const [expanded, setExpanded] = useState(false);
   const [amount, setAmount] = useState('1');
   const [record, setRecord] = useState<LiquidityReturn | null>(null);
@@ -25,22 +31,30 @@ export function RestoreLiquidityPanel({ sender, receiver, onBlocked, onRestored 
   const notified = useRef('');
   const restoredCallback = useRef(onRestored);
   restoredCallback.current = onRestored;
+
   const a = findReusableChannel(sender.channels, bottlePeer.pubkey);
   const c = findReusableChannel(receiver.channels, bottlePeer.pubkey);
+  const channelsReady = isChannelReady(a) && isChannelReady(c);
   const outbound = availableChannelBalance(c?.local_balance, c?.offered_tlc_balance);
   const inbound = availableChannelBalance(a?.remote_balance, a?.received_tlc_balance);
   const maximum = maximumInvoiceAmount(outbound, inbound);
-  const validation = invoiceAmountError(amount, outbound, inbound)
-    .replaceAll('Sender A', 'Node C').replaceAll('Receiver C', 'Node A');
+  const validation = invoiceAmountError(amount, outbound, inbound, {
+    payer: 'Receiver C', payee: 'Sender A',
+  });
+  const waitingForLiquidity = maximum === undefined;
   const pending = record?.phase === 'pending';
   const blocked = !ready || working || settling || pending;
+  const canReturn = !blocked && !forwardPending && channelsReady && !sender.busy && !receiver.busy;
 
   useEffect(() => { onBlocked(blocked); }, [blocked, onBlocked]);
 
   useEffect(() => {
     const payer = receiver.nodeRef.current;
     const payee = sender.nodeRef.current;
-    if (!payer || !payee || !sender.nodeInfo || !receiver.nodeInfo) return;
+    if (!payer || !payee || !sender.nodeInfo || !receiver.nodeInfo) {
+      setReady(false);
+      return;
+    }
     let active = true;
     try {
       const flow = createLiquidityRestore({
@@ -49,11 +63,16 @@ export function RestoreLiquidityPanel({ sender, receiver, onBlocked, onRestored 
         storage: window.localStorage,
         readLiquidity: async () => {
           const [aChannels, cChannels] = await Promise.all([payee.listChannels(), payer.listChannels()]);
-          const a = findReusableChannel(aChannels.channels, bottlePeer.pubkey);
-          const c = findReusableChannel(cChannels.channels, bottlePeer.pubkey);
+          const aChan = findReusableChannel(aChannels.channels, bottlePeer.pubkey);
+          const cChan = findReusableChannel(cChannels.channels, bottlePeer.pubkey);
           const isReady = (state?: string) => state?.replace(/[^a-z]/gi, '').toLowerCase() === 'channelready';
-          if (!isReady(a?.state.state_name) || !isReady(c?.state.state_name)) throw new Error('Both channels must be ready before sending back to A.');
-          return [availableChannelBalance(c?.local_balance, c?.offered_tlc_balance), availableChannelBalance(a?.remote_balance, a?.received_tlc_balance)];
+          if (!isReady(aChan?.state.state_name) || !isReady(cChan?.state.state_name)) {
+            throw new Error('Both channels must be ready before sending back to Sender A.');
+          }
+          return [
+            availableChannelBalance(cChan?.local_balance, cChan?.offered_tlc_balance),
+            availableChannelBalance(aChan?.remote_balance, aChan?.received_tlc_balance),
+          ];
         },
         onChange: next => {
           if (!active) return;
@@ -93,8 +112,9 @@ export function RestoreLiquidityPanel({ sender, receiver, onBlocked, onRestored 
     if (record?.phase === 'success') setRecord(null);
     setExpanded(true);
   };
+
   const send = async () => {
-    if (!controller.current || blocked || validation) return;
+    if (!controller.current || !canReturn || validation) return;
     setWorking(true);
     setError('');
     try { await controller.current.send(amount); }
@@ -102,33 +122,134 @@ export function RestoreLiquidityPanel({ sender, receiver, onBlocked, onRestored 
     finally { setWorking(false); }
   };
 
+  const requirement = !channelsReady && !pending ? 'Open both channels before restoring receiving liquidity.' : '';
+
   return (
-    <div className={styles.multiHopRestore}>
-      {!expanded ? <button className={styles.multiHopInvoiceAction} type="button" disabled={!ready || Boolean(sender.busy) || Boolean(receiver.busy)} onClick={open}>Restore receiving liquidity</button> : <>
-        <div className={styles.multiHopRestoreHeading}><strong>Restore receiving liquidity</strong>{!blocked && <button type="button" onClick={() => setExpanded(false)} aria-label="Close liquidity restoration">×</button>}</div>
-        <p className={styles.multiHopHelp}>Send funds back from C through Bottle to A so you can practice receiving again.</p>
-        {pending || working ? <div role="status" className={styles.multiHopRestoreStatus}>
-          <strong>{record?.phase === 'pending' ? 'Return payment pending…' : 'Preparing return payment…'}</strong>
-          <span>C → B → A · {record?.amount ?? amount} CKB</span>
-          <p className={styles.multiHopHelp}>Keep this page open while settlement is checked. If you reload, this payment will be checked again before another return is allowed.</p>
-          {record?.detail && <p className={styles.multiHopError}>The submission could not be confirmed. Checking this payment’s status; no second payment will be sent.</p>}
-          <button type="button" onClick={() => void controller.current?.check()}>Check return status</button>
-        </div> : record?.phase === 'success' ? <div role="status" className={styles.multiHopRestoreStatus}>
-          <strong>Liquidity restored</strong><span>{record.amount} CKB received by A.</span>
-          <span>Actual routing fee: {record.fee !== undefined ? `${hexToCkb(record.fee)} CKB` : 'Unavailable'} · Maximum: 1 CKB</span>
-          <button type="button" disabled={settling} onClick={() => { setRecord(null); setExpanded(false); }}>{settling ? 'Refreshing channel liquidity…' : 'Continue with a new invoice'}</button>
-        </div> : <>
-          <label className={styles.multiHopField}>Amount to return to A
-            <span className={styles.multiHopAmountInput}><input value={amount} onChange={event => setAmount(event.target.value)} inputMode="decimal" aria-invalid={Boolean(validation)} aria-describedby="return-amount-help" /><span>CKB</span></span>
-          </label>
-          <p className={styles.multiHopHelp} id="return-amount-help">Max. routing fee: 1 CKB · Maximum return: {hexToCkb(maximum)} CKB</p>
-          {validation && <p role="alert" className={styles.multiHopError}>{validation}</p>}
-          {record?.phase === 'failed' && <p role="alert" className={styles.multiHopError}>The return payment failed. {record.detail}</p>}
-          <button type="button" className={styles.verifiedPrimaryAction} disabled={!ready || Boolean(validation) || Boolean(sender.busy) || Boolean(receiver.busy)} onClick={() => void send()}>Send back to A</button>
-        </>}
-        {record && <div className={styles.multiHopRestoreHash}><span>Return payment hash</span><div className={styles.multiHopProofValue}><code>{record.hash}</code><CopyValue value={record.hash} label="Copy return payment hash" iconOnly /></div></div>}
-        {error && <p role="alert" className={styles.multiHopError}>{error}</p>}
-      </>}
+    <div className={multiHop.restorePanel}>
+      {forwardPending && (
+        <p className={lesson.prerequisiteHint}>
+          <a href="#pay">Wait for the payment to Receiver C to finish before sending funds back.</a>
+        </p>
+      )}
+      {!expanded ? (
+        <>
+          <div className={lesson.actions}>
+            <button
+              className={lesson.primary}
+              type="button"
+              disabled={!canReturn}
+              onClick={open}
+            >
+              Restore receiving liquidity
+            </button>
+          </div>
+          {requirement && <p className={lesson.prerequisiteHint}><a href="#channels">{requirement}</a></p>}
+        </>
+      ) : (
+        <>
+          <div className={multiHop.restoreHeader}>
+            <strong>Restore receiving liquidity (C → B → A)</strong>
+            {!blocked && (
+              <button
+                type="button"
+                className={multiHop.restoreClose}
+                onClick={() => setExpanded(false)}
+                aria-label="Close liquidity restoration"
+              >
+                ×
+              </button>
+            )}
+          </div>
+          <p className={multiHop.restoreDescription}>
+            Send funds back from Receiver C through Bottle B to Sender A so Bottle has more liquidity to forward future payments to C.
+          </p>
+          {pending || working ? (
+            <div role="status" className={`${multiHop.restoreStatus} ${lesson.waitingBanner}`}>
+              <strong>{record?.phase === 'pending' ? 'Return payment pending…' : 'Preparing return payment…'}</strong>
+              <span>C → B → A · {record?.amount ?? amount} CKB</span>
+              <p className={multiHop.restoreDescription}>
+                Keep this page open while settlement is checked. If you reload, this payment will be checked again before another return is allowed.
+              </p>
+              {record?.detail && (
+                <p>
+                  Checking this payment’s status. No second payment will be sent.
+                </p>
+              )}
+              <div className={lesson.actions}>
+                <button type="button" onClick={() => void controller.current?.check()}>
+                  Check return status
+                </button>
+              </div>
+            </div>
+          ) : record?.phase === 'success' ? (
+            <div role="status" className={multiHop.restoreStatus}>
+              <strong>Liquidity restored</strong>
+              <span>{record.amount} CKB received by Sender A.</span>
+              <span>
+                Actual routing fee: {record.fee !== undefined ? `${hexToCkb(record.fee)} CKB` : 'Unavailable'} · Maximum: 1 CKB
+              </span>
+              <div className={lesson.actions}>
+                <button
+                  type="button"
+                  className={lesson.primary}
+                  disabled={settling}
+                  onClick={() => { setRecord(null); setExpanded(false); }}
+                >
+                  {settling ? 'Refreshing channel liquidity…' : 'Done'}
+                </button>
+              </div>
+            </div>
+          ) : (
+            <>
+              <div className={multiHop.amountField}>
+                <label className={lesson.nodeCardLabel} htmlFor={inputId}>Amount to return to Sender A</label>
+                <div className={multiHop.amountInputWrap}>
+                  <input
+                    id={inputId}
+                    value={amount}
+                    onChange={event => setAmount(event.target.value)}
+                    inputMode="decimal"
+                    aria-invalid={!waitingForLiquidity && Boolean(validation)}
+                    aria-describedby="return-amount-help"
+                  />
+                  <span>CKB</span>
+                </div>
+              </div>
+              <p className={multiHop.amountMeta} id="return-amount-help">
+                Max. routing fee: <strong>1 CKB</strong> · Maximum return: <strong>{hexToCkb(maximum)} CKB</strong>
+              </p>
+              {validation && <p role={waitingForLiquidity ? 'status' : 'alert'} className={waitingForLiquidity ? lesson.waitingBanner : styles.paymentError}>{validation}</p>}
+              {record?.phase === 'failed' && (
+                <p role="alert" className={styles.paymentError}>
+                  The return payment failed. {record.detail}
+                </p>
+              )}
+              <div className={lesson.actions}>
+                <button
+                  type="button"
+                  className={lesson.primary}
+                  disabled={!canReturn || Boolean(validation)}
+                  onClick={() => void send()}
+                >
+                  Send back to A
+                </button>
+              </div>
+            </>
+          )}
+          {record && (
+            <dl className={lesson.resultValue}>
+              <div>
+                <dt className={lesson.nodeCardLabel}>Return payment hash</dt>
+                <dd className={lesson.copyableValue}>
+                  <code>{record.hash}</code>
+                  <CopyIconButton value={record.hash} label="Copy return payment hash" />
+                </dd>
+              </div>
+            </dl>
+          )}
+          {error && <p role="alert" className={styles.paymentError}>{error}</p>}
+        </>
+      )}
     </div>
   );
 }

@@ -1,5 +1,6 @@
 import type { Script, UdtWhitelistEntry } from '@fiber-pay/sdk/browser';
 
+// #region asset
 // Public token reference: https://faucet-cwbtc.ckb.dev/guide.html
 export const cwbtcTypeScript: Script = {
   code_hash: '0x25c29dc317811a6f6f3985a7a9ebc4838bd388d19d0feeecf0bcd60f6c0975bb',
@@ -20,6 +21,7 @@ export const cwbtcWhitelist: UdtWhitelistEntry[] = [{
   } }],
   autoAcceptAmount: '1000000000',
 }];
+// #endregion
 
 export function isCwbtcType(script: Script | null | undefined) {
   return Boolean(script
@@ -49,6 +51,7 @@ export function formatCwbtc(value: bigint | null | undefined) {
   return `${value / cwbtcUnit}${fraction ? `.${fraction}` : ''}`;
 }
 
+// #region query-cwbtc
 export async function queryCwbtcBalance(lock: Script): Promise<bigint> {
   let cursor: string | undefined;
   let balance = 0n;
@@ -78,3 +81,4 @@ export async function queryCwbtcBalance(lock: Script): Promise<bigint> {
     cursor = payload.result.last_cursor;
   }
 }
+// #endregion

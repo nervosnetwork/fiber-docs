@@ -382,8 +382,8 @@ test('offers one passing and one failing result for immediate verification', () 
       passed: job.summarizeVerification(sample.result).passed,
     })),
     [
-      { id: 'within-limits', label: 'Result #1', passed: true },
-      { id: 'over-route-a', label: 'Result #2', passed: false },
+      { id: 'within-limits', label: 'Proposal 1', passed: true },
+      { id: 'over-route-a', label: 'Proposal 2', passed: false },
     ],
   );
 });

@@ -7,7 +7,7 @@ export const receiverChoiceKey = 'fiber-docs:multi-hop-receiver-choice-v1';
 export type NodeProfileChoice = { key: string; saved: boolean; source: 'earlier' | 'tutorial' | 'new' };
 type ProfileStorage = Pick<Storage, 'getItem'>;
 
-function hasProfile(storage: ProfileStorage, key: string) {
+export function hasProfile(storage: ProfileStorage, key: string) {
   try {
     const profile = JSON.parse(storage.getItem(key) ?? 'null');
     return Boolean(profile && /^[0-9a-f]{64}$/i.test(profile.fiberKey)

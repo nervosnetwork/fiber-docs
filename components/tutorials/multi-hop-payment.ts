@@ -91,6 +91,7 @@ export function createForwardPayment(options: {
       if (disposed || sending || (record && pending(record))) throw Error('A payment is pending. Check its status before starting again.');
       options.storage.removeItem(options.key); record = null; options.onChange(null);
     },
+    // #region send-payment
     async send() {
       if (disposed || sending || !record || record.submitted || record.invoiceStatus !== 'Open') return;
       sending = true;
@@ -106,5 +107,6 @@ export function createForwardPayment(options: {
         }
       } finally { sending = false; }
     },
+    // #endregion
   };
 }

@@ -1,10 +1,6 @@
-export type AllocationResult = {
-  routeA: number;
-  routeB: number;
-  routeC: number;
-};
+import { verifyResult, type AllocationResult, type VerificationCheck } from '#task';
+export * from '#task';
 
-export type VerificationCheck = { label: string; passed: boolean };
 export type GroupedVerificationCheck = VerificationCheck & { rule: string };
 
 export type ResultStatus =
@@ -89,37 +85,8 @@ export function peerConnectionRecoveryMessage(peerName: string) {
   return `${peerName} did not remain connected. Close any other live Fiber tutorial tabs, then select Prepare nodes again.`;
 }
 
-export const job = {
-  amount: 300,
-  limits: { routeA: 120, routeB: 100, routeC: 80 },
-} as const;
-
 export const verificationSimulationNotice =
   'These are hard-coded sample results. No solver is actually calculating the allocation.';
-
-export const verificationSamples = [
-  {
-    id: 'within-limits',
-    label: 'Result #1',
-    result: { routeA: 120, routeB: 100, routeC: 80 },
-  },
-  {
-    id: 'over-route-a',
-    label: 'Result #2',
-    result: { routeA: 150, routeB: 100, routeC: 50 },
-  },
-] as const;
-
-export type VerificationSampleId = typeof verificationSamples[number]['id'];
-
-export function selectVerificationSample(
-  currentId: VerificationSampleId,
-  requestedId: string,
-): VerificationSampleId {
-  return verificationSamples.some((sample) => sample.id === requestedId)
-    ? requestedId as VerificationSampleId
-    : currentId;
-}
 
 export function nextSetupRole({
   customerReady,
@@ -381,16 +348,6 @@ export function verifiedResultStep({
   if (invoiceStatus === 'Received') return 2;
   if (hasPaymentRequest || setupReady) return 1;
   return 0;
-}
-
-export function verifyResult(result: AllocationResult): VerificationCheck[] {
-  return [
-    { label: 'Result has exactly the required JSON fields', passed: Object.keys(result).sort().join(',') === 'routeA,routeB,routeC' },
-    { label: 'Route A stays within 120 CKB', passed: result.routeA <= job.limits.routeA },
-    { label: 'Route B stays within 100 CKB', passed: result.routeB <= job.limits.routeB },
-    { label: 'Route C stays within 80 CKB', passed: result.routeC <= job.limits.routeC },
-    { label: 'The allocations total exactly 300 CKB', passed: result.routeA + result.routeB + result.routeC === job.amount },
-  ];
 }
 
 export function groupVerificationChecks(checks: VerificationCheck[]): GroupedVerificationCheck[] {

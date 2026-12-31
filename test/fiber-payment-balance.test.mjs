@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { waitForChannelBalance } from '../components/tutorials/fiber-payment-balance.ts';
+import { matchesDirectTransfer, waitForChannelBalance } from '../components/tutorials/fiber-payment-balance.ts';
 
 test('waits for the channel update after a successful payment returns a stale balance', async () => {
   let reads = 0;
@@ -27,4 +27,14 @@ test('does not report a stale balance as the post-payment balance on timeout', a
 test('keeps a balance RPC failure separate from the payment result', async () => {
   const node = { async listChannels() { throw new Error('RPC unavailable'); } };
   await assert.rejects(waitForChannelBalance(node, 'paid', 399n), /RPC unavailable/);
+});
+
+test('direct token payments reconcile only after both sides of the same channel update', () => {
+  const before = { channel_id: 'a', local_balance: '0x20000000000001', remote_balance: '0x0' };
+  const after = { ...before, local_balance: '0x20000000000000', remote_balance: '0x1' };
+  assert.equal(matchesDirectTransfer(before, before, 1n), false);
+  assert.equal(matchesDirectTransfer(before, { ...after, remote_balance: '0x0' }, 1n), false);
+  assert.equal(matchesDirectTransfer(before, { ...after, channel_id: 'b' }, 1n), false);
+  assert.equal(matchesDirectTransfer(before, after, undefined), false);
+  assert.equal(matchesDirectTransfer(before, after, 1n), true);
 });
